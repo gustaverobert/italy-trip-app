@@ -1,6 +1,6 @@
 # Sources, licences et notes de données — Via
 
-Dernière vérification documentaire : **20 décembre 2026**.
+Dernière vérification documentaire : **21 décembre 2026**.
 
 ## 1. Tracés ZTL
 
@@ -50,22 +50,48 @@ La maquette `.jfif` fournie sert uniquement de référence visuelle locale ; ell
 
 ## 4. Billets et QR codes
 
-Les trois PDF fournis localement ont été rendus en image, puis les QR codes ont été **décodés et revérifiés** avec `jsQR`. Les images affichées dans `assets/tickets/` sont des recadrages des QR originaux avec leur zone blanche ; elles ne sont pas des QR régénérés à partir d’une référence.
+Les quatre PDF fournis localement ont été rendus en image, puis les QR codes ont été **décodés et revérifiés** avec `jsQR`. Les images affichées dans `assets/tickets/` sont des recadrages des QR originaux avec leur zone blanche ; elles ne sont pas des QR régénérés à partir d’une référence.
 
 - Brunelleschi Pass : deux QR distincts, un par titulaire.
-- Cappelle Medicee : un QR et un seul billet nominatif confirmés par le PDF fourni.
-- Anomalie source signalée dans l’app : le bloc « User Information » du PDF de Chloé indique Chloé PERIER-MUZET, tandis qu’une ligne produit reprend le nom Gustave ROBERT. Le document original doit être vérifié.
-- Les PDF complets sont exclus du dépôt par `.gitignore` afin de limiter la publication de données personnelles. Les QR statique restent néanmoins **publics** sur GitHub Pages : ne pas y ajouter de pièces d’identité ou de documents véhicule.
+- Cappelle Medicee : deux PDF et deux QR distincts, pour Gustave et Chloé, avec le même créneau du 31 décembre 2026 à 10:00–10:15.
+- Anomalies source signalées dans l’app : le bloc « User Information » du Brunelleschi Pass de Chloé indique Chloé PERIER-MUZET, tandis qu’une ligne produit reprend le nom Gustave ROBERT. Le second PDF des Cappelle Medicee indique Chloé comme titulaire, mais son bloc client mentionne Gustave Robert. Les documents originaux doivent être vérifiés.
+- Les PDF complets sont exclus du dépôt par `.gitignore` afin de limiter la publication de données personnelles. Les QR statiques restent néanmoins **publics** sur GitHub Pages : ne pas y ajouter de pièces d’identité ou de documents véhicule.
 
-## 5. Urgences et informations pratiques
+## 5. Incontournables et restaurants
+
+### Incontournables
+
+La sélection éditoriale est limitée à trois lieux emblématiques par ville étape dans `data.js`. Sources institutionnelles notamment consultées :
+
+- [Comune di San Salvatore Monferrato — San Salvatore la Porta del Monferrato](https://www.comune.sansalvatoremonferrato.al.it/vivere_il_comune/luoghi/luogo_17.html) : Torre Paleologa, Torre civica Campanone, centro storico et églises.
+- [Ville de Meylan — Histoire et patrimoine](https://www.meylan.fr/10-histoire-et-patrimoine.htm), [circuit culturel et religieux](https://www.meylan.fr/175-entre-culture-et-religion.htm) et [CINE](https://www.meylan.fr/28-cine.htm).
+- [Office de tourisme de Florence — Piazzale Michelangelo](https://tour.florence.it/florence/what-to-see/details/piazzale-michelangelo) et [Opera di Santa Maria del Fiore](https://duomo.firenze.it/).
+- [Visit Tuscany — Dix incontournables à Florence](https://www.visittuscany.com/en/ideas/10-things-to-do-in-florence/).
+
+Les autres suggestions reprennent des monuments et quartiers emblématiques connus. Les accès, horaires et éventuelles fermetures pour travaux doivent être revérifiés sur les sites officiels avant la visite.
+
+### Restaurants
+
+La sélection de secours a été préparée le **21 décembre 2026** à partir des pages publiques Google Maps avec des recherches « restaurants pas chers » pour San Salvatore Monferrato, Asti, Bologne, Florence, Pise, Lucques, Gênes et Meylan. Seules des adresses affichant **4,5/5 ou plus** ont été retenues. Les noms, notes et adresses sont dans `data.js` ; chaque carte de l’application possède un lien Google Maps de revérification.
+
+Cette sélection est un **secours daté**, pas une prétendue réponse Places en direct. Les notes, prix, horaires et la qualité perçue du rapport qualité-prix peuvent changer.
+
+Le mode direct utilise [Google Places — Text Search](https://developers.google.com/maps/documentation/javascript/place-search) avec `minRating: 4.5`, le type `restaurant`, les prix `INEXPENSIVE`/`MODERATE`, puis un tri par note, tarif et nombre d’avis. Trois adresses maximum sont affichées. Toute complétion par le secours est signalée.
+
+## 6. Urgences et informations pratiques
 
 - [Italia.it — informations pratiques et numéros d’urgence](https://www.italia.it/) — la page « Numeri di emergenza e assistenza » est liée directement dans le guide de l’application.
 - [Protection civile italienne — Emergencies](https://domande-risposte.protezionecivile.gov.it/en/approfondimento/emergencies/)
 
 Numéros affichés : 112 (urgence européenne), 118 (secours médical), 115 (pompiers), 113 (police), 1530 (secours en mer). Le déploiement du 112 n’étant pas uniforme en Italie, les anciens numéros restent présentés.
 
-## 6. Services en ligne
+## 7. Services en ligne
 
 - Météo : [Open-Meteo](https://open-meteo.com/), sans clé, uniquement à la demande ; la dernière réponse est mise en cache dans localStorage.
-- Carte et itinéraires : [Google Maps](https://www.google.com/maps/). Le mode sans clé utilise une iframe Google Maps ; les calques personnalisés nécessitent Maps JavaScript API et une clé restreinte.
-- Aucun CDN JavaScript n’est requis pour le noyau de l’application ou les QR codes hors ligne.
+- Carte : [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript). La clé fournie dans `config.js` a chargé de vraies tuiles sur GitHub Pages le 21 décembre 2026. Une iframe de secours reste prévue si le domaine est refusé.
+- Trafic et distance : [Routes API — routes plus courtes](https://developers.google.com/maps/documentation/routes/shorter-distance-routes), [alternatives](https://developers.google.com/maps/documentation/routes/alternative-routes) et [bibliothèque JavaScript Routes](https://developers.google.com/maps/documentation/javascript/routes/get-a-route). La requête utilise `TRAFFIC_AWARE_OPTIMAL` et `SHORTER_DISTANCE`, sans réorganiser les étapes. Au test du 21 décembre 2026, le service répondait `PERMISSION_DENIED` : son activation Google Cloud est requise.
+- Restaurants : [Places API (New)](https://developers.google.com/maps/documentation/javascript/place-search). Le service répondait également `PERMISSION_DENIED` au test ; la sélection de secours documentée reste affichée.
+- Navigation : [Waze Deep Links](https://developers.google.com/waze/deeplinks), avec une destination par lien. Waze ne reçoit pas automatiquement toute la suite d’étapes.
+- Traduction : [MyMemory — spécifications API](https://mymemory.translated.net/doc/spec.php) et [limites d’usage](https://mymemory.translated.net/doc/usagelimits.php). Le texte italien est transmis à MyMemory ; un test réel italien → français a réussi le 21 décembre 2026.
+- OCR : [Tesseract.js](https://tesseract.projectnaptha.com/) et [documentation API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md). La bibliothèque et les données italiennes sont chargées depuis un CDN au premier usage. La photo est traitée localement. Un test réel a reconnu exactement « Il conto, per favore ».
+- Aucun CDN JavaScript n’est requis pour le noyau de l’application, les QR ou les secours hors ligne. Le CDN Tesseract est uniquement sollicité pour la fonction photo en ligne.

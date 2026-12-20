@@ -1,13 +1,14 @@
-const CACHE = 'via-shell-v2.0.0';
+const CACHE = 'via-shell-v2.1.0';
 const CORE = [
-  './', './index.html', './styles.css', './config.js', './data.js', './app.js', './map.js', './guide.js',
+  './', './index.html', './styles.css', './config.js', './data.js', './app.js', './map.js',
+  './routing.js', './restaurants.js', './translate.js', './guide.js',
   './manifest.webmanifest', './data/ztl.geojson', './data/SOURCES.md',
   './assets/icons/apple-touch-icon.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/images/rumilly.jpg', './assets/images/asti.jpg', './assets/images/bologna.jpg',
   './assets/images/florence.jpg', './assets/images/pisa.jpg', './assets/images/lucca.jpg',
   './assets/images/genoa.jpg', './assets/images/meylan.jpg',
   './assets/tickets/brunelleschi-gustave.png', './assets/tickets/brunelleschi-chloe.png',
-  './assets/tickets/cappelle-gustave.png'
+  './assets/tickets/cappelle-gustave.png', './assets/tickets/cappelle-chloe.png'
 ];
 
 self.addEventListener('install', event => {

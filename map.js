@@ -24,6 +24,7 @@
   };
   const hasCoordinates = place => place && place.lat !== null && place.lat !== '' && place.lng !== null && place.lng !== '' && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng));
   const position = place => ({ lat: Number(place.lat), lng: Number(place.lng) });
+  function dayRoutePlaces() { const day = V.currentDay(); return day.driving === false ? V.getStopPlaces(day) : V.getRoutePlaces(day); }
   function localKey() { try { return localStorage.getItem('via.googleMapsKey.v2') || ''; } catch { return ''; } }
   function apiKey() { return localKey() || V.CONFIG.googleMapsApiKey || ''; }
 
@@ -31,11 +32,11 @@
     const day = V.currentDay();
     const cities = V.getDayCities(day);
     const places = [];
-    V.getStopPlaces(day).forEach((place, index) => places.push({ ...place, key: `stop-${index}`, kind: 'itinerary', group: 'itinerary', label: String(index + 1) }));
+    dayRoutePlaces().forEach((place, index) => places.push({ ...place, key: `stop-${index}`, kind: 'itinerary', group: 'itinerary', label: String(index + 1) }));
     const stay = V.getStay(day.stayId);
     if (stay) {
       const place = V.getPlace(stay.placeId);
-      if (place && !day.stopIds.includes(place.id)) places.push({ ...place, key: `stay-${stay.id}`, kind: 'stay', group: 'itinerary', label: 'H', subtitle: stay.night });
+      if (place && !dayRoutePlaces().some(entry => entry.id === place.id)) places.push({ ...place, key: `stay-${stay.id}`, kind: 'stay', group: 'itinerary', label: 'H', subtitle: stay.night });
     }
     state.wishlist.filter(place => cities.includes(place.city)).forEach(place => places.push({
       ...place, key: `wish-${place.id}`, kind: 'wishlist', group: 'wishlist', label: '★',
@@ -64,9 +65,9 @@
   }
   function renderRoute() {
     const day = V.currentDay();
-    const places = V.getStopPlaces(day);
+    const places = dayRoutePlaces();
     const walking = day.driving === false;
-    $('#mapRouteCard').innerHTML = `<div class="route-summary"><p class="eyebrow">TRAJET DU JOUR</p><h3>${esc(day.title)}</h3><p>${places.length} repère${places.length > 1 ? 's' : ''} · ${walking ? 'journée à pied' : 'itinéraire en voiture'} · vérifiez les ZTL avant de partir.</p>${places.length > 1 ? `<button class="button small" type="button" data-action="open-day-route">${icon('navigation')} Ouvrir tout le trajet dans Google Maps</button>` : ''}</div>`;
+    $('#mapRouteCard').innerHTML = `<div class="route-summary"><p class="eyebrow">TRAJET DU JOUR</p><h3>${esc(day.title)}</h3><p>${places.length} repère${places.length > 1 ? 's' : ''} · ${walking ? 'journée à pied' : 'itinéraire en voiture'} · vérifiez les ZTL avant de partir.</p></div>`;
   }
   function renderLayers() {
     $('#mapLayers').innerHTML = Object.entries(LAYERS).map(([key, layer]) => `<button class="layer-toggle" type="button" data-action="toggle-layer" data-layer="${key}" aria-pressed="${state.mapLayers[key] !== false}"><span class="layer-toggle-dot" style="color:${layer.color}"></span>${layer.label}</button>`).join('');
@@ -112,7 +113,7 @@
     if (mapsPromise) return mapsPromise;
     mapsPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&language=fr`;
       script.async = true; script.defer = true;
       script.onload = () => window.google?.maps ? resolve() : reject(new Error('Google Maps absent'));
       script.onerror = () => reject(new Error('Chargement de Google Maps impossible'));
@@ -155,7 +156,7 @@
   }
   function addRoute() {
     if (state.mapLayers.itinerary === false) return;
-    const places = V.getStopPlaces();
+    const places = dayRoutePlaces();
     if (places.length < 2) return;
     routeLine = new window.google.maps.Polyline({
       map, path: places.map(position), strokeColor: '#173f35', strokeOpacity: .72, strokeWeight: 4,
@@ -192,7 +193,7 @@
     visiblePlaces().forEach(addMarker);
     addRoute(); addZtl(); addUserMarker();
     if (!preserveView) {
-      const places = V.getStopPlaces();
+      const places = dayRoutePlaces();
       if (places.length === 1) { map.setCenter(position(places[0])); map.setZoom(14); }
       else if (places.length > 1) {
         const bounds = new window.google.maps.LatLngBounds();
@@ -250,7 +251,7 @@
   }
   function openSettings() {
     const key = localKey();
-    V.openModal('Configurer Google Maps', `<form id="mapsKeyForm"><div class="notice info">Le mode simplifié fonctionne sans clé. Une clé <strong>Maps JavaScript API</strong> active les marqueurs multiples, les trajets et les polygones ZTL.</div><div class="field mt-12"><label for="mapsKey">Clé API Google Maps</label><input id="mapsKey" name="key" type="text" autocomplete="off" spellcheck="false" value="${esc(key)}" placeholder="AIza…"><small>Enregistrée uniquement dans ce navigateur. Vous pouvez aussi renseigner <strong>googleMapsApiKey</strong> dans <strong>config.js</strong>.</small></div><p class="form-help">Dans Google Cloud : activez Maps JavaScript API, puis restreignez la clé au referrer <strong>https://gustaverobert.github.io/italy-trip-app/*</strong> et à cette seule API. <a href="https://console.cloud.google.com/google/maps-apis/" target="_blank" rel="noopener" style="text-decoration:underline">Ouvrir Google Cloud ↗</a></p><button class="button primary full mt-12" type="submit">Enregistrer et recharger la carte</button>${key ? '<button class="button danger full mt-8" type="button" data-action="clear-maps-key">Retirer la clé de cet appareil</button>' : ''}</form>`);
+    V.openModal('Configurer Google Maps', `<form id="mapsKeyForm"><div class="notice info">La clé de <strong>config.js</strong> est utilisée automatiquement. Le mode simplifié reste disponible sans clé.</div><div class="field mt-12"><label for="mapsKey">Remplacement local de la clé (facultatif)</label><input id="mapsKey" name="key" type="text" autocomplete="off" spellcheck="false" value="${esc(key)}" placeholder="AIza…"><small>Enregistrée uniquement dans ce navigateur et prioritaire sur config.js.</small></div><p class="form-help">Dans Google Cloud, activez <strong>Maps JavaScript API</strong>, <strong>Routes API</strong> pour les distances avec trafic et <strong>Places API (New)</strong> pour les restaurants. Restreignez la clé au referrer <strong>https://gustaverobert.github.io/italy-trip-app/*</strong> et aux API nécessaires. <a href="https://console.cloud.google.com/google/maps-apis/" target="_blank" rel="noopener" style="text-decoration:underline">Ouvrir Google Cloud ↗</a></p><button class="button primary full mt-12" type="submit">Enregistrer et recharger la carte</button>${key ? '<button class="button danger full mt-8" type="button" data-action="clear-maps-key">Retirer la clé de cet appareil</button>' : ''}</form>`);
   }
 
   Object.assign(V.actions, {
@@ -278,5 +279,6 @@
   };
   window.gm_authFailure = () => { authFailed = true; mode = 'error'; mapsPromise = null; renderMap(); };
 
-  V.maps = { renderDayTabs, renderLists, onTab, onDayChange, onDataChange, loadZtl, renderMap };
+  V.maps = { renderDayTabs, renderLists, onTab, onDayChange, onDataChange, loadZtl, renderMap,
+    loadGoogle: () => loadGoogleMaps(apiKey()), hasApiKey: () => Boolean(apiKey()) };
 })();

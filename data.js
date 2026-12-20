@@ -64,8 +64,7 @@ window.VIA_DATA = {
   stays: [
     {
       id: "villa-rosazza", placeId: "villa-rosazza", night: "Nuit du 28 au 29 décembre",
-      url: "https://sites.google.com/view/bbvillarosazza", status: "à vérifier",
-      warning: "L’adresse est à San Salvatore Monferrato, pas à Asti. Vérifiez la réservation et l’itinéraire."
+      url: "https://sites.google.com/view/bbvillarosazza", status: "vérifiée"
     },
     {
       id: "villa-primodi", placeId: "villa-primodi", night: "Nuit du 29 au 30 décembre",
@@ -82,15 +81,17 @@ window.VIA_DATA = {
   days: [
     {
       date: "2026-12-28", short: "28 déc.", label: "lundi 28 décembre", title: "Rumilly → Asti",
-      image: "asti", stopIds: ["rumilly", "asti"], stayId: "villa-rosazza",
+      image: "asti", stopIds: ["rumilly", "asti"], routeIds: ["rumilly", "villa-rosazza"],
+      exploreCities: ["San Salvatore Monferrato", "Asti"], stayId: "villa-rosazza",
       schedule: [
         { time: "", title: "Départ de Rumilly", detail: "Route vers le Piémont · horaire à confirmer", placeId: "rumilly", type: "route" },
-        { time: "", title: "Installation à Villa Rosazza", detail: "Adresse à San Salvatore Monferrato · étape à vérifier", placeId: "villa-rosazza", type: "stay", warning: true }
+        { time: "", title: "Installation à Villa Rosazza", detail: "Adresse vérifiée à San Salvatore Monferrato", placeId: "villa-rosazza", type: "stay" }
       ]
     },
     {
       date: "2026-12-29", short: "29 déc.", label: "mardi 29 décembre", title: "Asti → Bologne",
-      image: "bologna", stopIds: ["asti", "bologna"], stayId: "villa-primodi",
+      image: "bologna", stopIds: ["asti", "bologna"], routeIds: ["villa-rosazza", "villa-primodi"],
+      exploreCities: ["Bologne"], stayId: "villa-primodi",
       schedule: [
         { time: "", title: "Départ vers Bologne", detail: "Point de départ réel à confirmer selon le logement", placeId: "asti", type: "route" },
         { time: "", title: "Arrivée et installation à Villa Primodì", detail: "Confirmation et code d’arrivée à ajouter", placeId: "villa-primodi", type: "stay" }
@@ -98,7 +99,8 @@ window.VIA_DATA = {
     },
     {
       date: "2026-12-30", short: "30 déc.", label: "mercredi 30 décembre", title: "Bologne → Florence",
-      image: "florence", stopIds: ["bologna", "florence"], stayId: "bob-florence",
+      image: "florence", stopIds: ["bologna", "florence"], routeIds: ["villa-primodi", "bob-florence", "florence"],
+      exploreCities: ["Florence"], stayId: "bob-florence",
       schedule: [
         { time: "", title: "Bologne → Florence", detail: "Prévoir un parking extérieur et vérifier la ZTL", placeId: "florence", type: "route" },
         { time: "", title: "Installation à BOB W Santa Croce", detail: "Code d’arrivée à ajouter depuis la confirmation", placeId: "bob-florence", type: "stay" },
@@ -107,15 +109,17 @@ window.VIA_DATA = {
     },
     {
       date: "2026-12-31", short: "31 déc.", label: "jeudi 31 décembre", title: "Florence & réveillon",
-      image: "florence", stopIds: ["cappelle", "florence"], stayId: "bob-florence", driving: false,
+      image: "florence", stopIds: ["cappelle", "florence"], routeIds: [], exploreCities: ["Florence"],
+      stayId: "bob-florence", driving: false,
       schedule: [
-        { time: "10:00", endTime: "10:15", title: "Cappelle Medicee", detail: "Créneau réservé · billet nominatif de Gustave", placeId: "cappelle", type: "ticket", ticketId: "cappelle" },
+        { time: "10:00", endTime: "10:15", title: "Cappelle Medicee", detail: "Créneau réservé · billets de Gustave et Chloé", placeId: "cappelle", type: "ticket", ticketId: "cappelle" },
         { time: "", title: "Florence & réveillon", detail: "Programme libre · enregistrez vos adresses dans la wishlist", placeId: "florence", type: "free" }
       ]
     },
     {
       date: "2027-01-01", short: "1er janv.", label: "vendredi 1er janvier", title: "Florence → Pise → Lucques → Gênes",
-      image: "genoa", stopIds: ["florence", "pisa", "lucca", "genoa"], stayId: null,
+      image: "genoa", stopIds: ["florence", "pisa", "lucca", "genoa"], routeIds: ["bob-florence", "pisa", "lucca", "genoa"],
+      exploreCities: ["Pise", "Lucques", "Gênes"], stayId: null,
       schedule: [
         { time: "", title: "Départ de Florence", detail: "Première étape : Pise · horaire à confirmer", placeId: "florence", type: "route" },
         { time: "", title: "Étape à Pise", detail: "Piazza dei Miracoli · durée libre", placeId: "pisa", type: "free" },
@@ -125,7 +129,8 @@ window.VIA_DATA = {
     },
     {
       date: "2027-01-02", short: "2 janv.", label: "samedi 2 janvier", title: "Gênes → Meylan",
-      image: "meylan", stopIds: ["genoa", "meylan"], stayId: null,
+      image: "meylan", stopIds: ["genoa", "meylan"], routeIds: ["genoa", "meylan"],
+      exploreCities: ["Gênes", "Meylan"], stayId: null,
       schedule: [
         { time: "", title: "Départ de Gênes", detail: "Trajet retour · horaire à confirmer", placeId: "genoa", type: "route" },
         { time: "", title: "Arrivée à Meylan", detail: "Fin du carnet de voyage", placeId: "meylan", type: "free" }
@@ -157,12 +162,12 @@ window.VIA_DATA = {
       ]
     },
     {
-      id: "cappelle", title: "Cappelle Medicee", subtitle: "Florence · 1 billet nominatif",
+      id: "cappelle", title: "Cappelle Medicee", subtitle: "Florence · 2 billets nominatifs",
       date: "31 décembre 2026", time: "Créneau d’entrée 10:00–10:15", placeId: "cappelle",
-      validity: "Une seule entrée, à la date et à l’heure réservées",
-      price: "14 € au total · billet 11 € + frais de prévente 3 €",
+      validity: "Une seule entrée par billet, à la date et à l’heure réservées",
+      price: "14 € par personne · 28 € pour les 2 billets",
       details: [
-        "Billet numérique nominatif de Gustave ROBERT. Aucun second titulaire n’est confirmé dans le PDF fourni.",
+        "Billets numériques nominatifs de Gustave ROBERT et Chloé PERIER-MUZET, extraits de deux PDF distincts.",
         "Présenter le QR code sur smartphone ou sur papier. Un justificatif est requis pour un tarif réduit ou gratuit.",
         "Commande 24582426 · Piazza di Madonna degli Aldobrandini 6, Firenze."
       ],
@@ -170,10 +175,102 @@ window.VIA_DATA = {
         {
           name: "Gustave ROBERT", reference: "Commande 24582426", booking: "",
           qrValue: "0942690002211000006654", qrImage: "./assets/tickets/cappelle-gustave.png"
+        },
+        {
+          name: "Chloé PERIER-MUZET", reference: "Commande 24582426", booking: "",
+          qrValue: "0942690002341000006654", qrImage: "./assets/tickets/cappelle-chloe.png",
+          warning: "Le titulaire indiqué est Chloé PERIER-MUZET et le QR est distinct de celui de Gustave. Le bloc client du second PDF mentionne toutefois Gustave Robert : vérifiez le document original avant l’entrée."
         }
       ]
     }
   ],
+
+  highlights: {
+    "San Salvatore Monferrato": [
+      { name: "Torre Paleologa", detail: "La tour emblématique de 1410 et son point de vue sur le Monferrato." },
+      { name: "Torre civica Campanone", detail: "L’autre tour historique, perchée sur la colline opposée." },
+      { name: "Centre historique · San Martino et San Siro", detail: "Palazzi signorili et églises des XVe–XVIe siècles." }
+    ],
+    "Asti": [
+      { name: "Cathédrale Santa Maria Assunta", detail: "Le Duomo gothique et ses précieuses œuvres d’art." },
+      { name: "Torre Troiana", detail: "Le grand vestige médiéval qui domine le centre d’Asti." },
+      { name: "Palazzo Mazzetti", detail: "Palais historique et musée d’art dans le centre ancien." }
+    ],
+    "Bologne": [
+      { name: "Piazza Maggiore & San Petronio", detail: "Le cœur monumental de Bologne et sa basilique immense." },
+      { name: "Due Torri", detail: "Asinelli et Garisenda, symboles médiévaux de la ville · accès à revérifier." },
+      { name: "Portiques et sanctuaire de San Luca", detail: "La célèbre montée sous les portiques jusqu’à la colline." }
+    ],
+    "Florence": [
+      { name: "Duomo & coupole de Brunelleschi", detail: "Le monument emblématique de Florence et son panorama." },
+      { name: "Ponte Vecchio", detail: "Le célèbre pont des orfèvres au-dessus de l’Arno." },
+      { name: "Piazzale Michelangelo", detail: "La plus célèbre terrasse panoramique sur Florence." }
+    ],
+    "Pise": [
+      { name: "Piazza dei Miracoli", detail: "La tour penchée, le Duomo et le baptistère réunis." },
+      { name: "Santa Maria della Spina", detail: "La petite église gothique au bord de l’Arno." },
+      { name: "Borgo Stretto & lungarno", detail: "Rues commerçantes historiques et promenade au fil de l’eau." }
+    ],
+    "Lucques": [
+      { name: "Mura rinascimentali", detail: "Le tour complet des remparts, à pied ou à vélo." },
+      { name: "Piazza dell’Anfiteatro", detail: "La place ovale née de l’ancien amphithéâtre romain." },
+      { name: "Torre Guinigi", detail: "La tour aux arbres suspendus et sa vue sur les toits." }
+    ],
+    "Gênes": [
+      { name: "Porto Antico", detail: "Le vieux port, son aquarium et sa grande roue panoramique." },
+      { name: "Via Garibaldi & Palazzi dei Rolli", detail: "Les somptueux palais inscrits au patrimoine mondial." },
+      { name: "San Lorenzo & les caruggi", detail: "La cathédrale rayée et les ruelles médiévales typiques." }
+    ],
+    "Meylan": [
+      { name: "Clos des Capucins", detail: "Un lieu patrimonial et son parc de plus de cinq hectares." },
+      { name: "Église Saint-Victor", detail: "Le point de départ du circuit culturel et religieux de Meylan." },
+      { name: "CINE · domaine de Rochasson", detail: "Nature, biodiversité et promenade dans un parc public." }
+    ]
+  },
+
+  restaurantFallbackVerifiedAt: "21 décembre 2026",
+  restaurantFallback: {
+    "San Salvatore Monferrato": [
+      { name: "Villaforte Food & Wine", rating: 4.9, type: "Restaurant italien", address: "Via Giacomo Matteotti, 20" },
+      { name: "Pizzeria Forno In Frasca", rating: 4.8, type: "Pizzeria", address: "Via Frascarolo, 18" },
+      { name: "Ristorante Olimpia", rating: 4.6, type: "Restaurant italien", address: "Cascina Olimpia, 69" }
+    ],
+    "Asti": [
+      { name: "La Corte Astigiana", rating: 5.0, type: "Restaurant", address: "Piazza Roma, 12" },
+      { name: "Restaurant Campanarò", rating: 4.7, type: "Cuisine du Piémont", address: "Corso Vittorio Alfieri, 36" },
+      { name: "Osteria della Piazza", rating: 4.7, type: "Restaurant italien", address: "Via Giovanni Giobert, 8" }
+    ],
+    "Bologne": [
+      { name: "Ristorante Mamima", rating: 4.8, type: "Restaurant", address: "Via Lodovico Berti, 15b" },
+      { name: "Trattoria di Via Serra", rating: 4.6, type: "Restaurant italien", address: "Via Luigi Serra, 9b" },
+      { name: "Sfoglia Rina", rating: 4.5, type: "Restaurant", address: "Via Castiglione, 5/b" }
+    ],
+    "Florence": [
+      { name: "Osteria del Corso", rating: 4.8, type: "Restaurant", address: "Via del Corso, 36r" },
+      { name: "Trattoria Giovanni", rating: 4.8, type: "Cuisine traditionnelle", address: "Via Sant’Agostino, 38r" },
+      { name: "Dal Vinaio", rating: 4.8, type: "Restaurant italien", address: "Via Vacchereccia, 10r" }
+    ],
+    "Pise": [
+      { name: "L’Ostellino", rating: 4.8, type: "Restaurant · sandwichs", address: "Piazza Felice Cavallotti, 1" },
+      { name: "Trattoria Da Stelio", rating: 4.8, type: "Restaurant toscan", address: "Piazza Dante Alighieri, 11" },
+      { name: "Il Ristoro della Pe’", rating: 4.7, type: "Restaurant italien", address: "Via Giosuè Carducci, 73" }
+    ],
+    "Lucques": [
+      { name: "Osteria da Pasquale", rating: 4.9, type: "Restaurant italien", address: "Corte Morovelli, 4" },
+      { name: "L’Angolo Tondo", rating: 4.8, type: "Restaurant italien", address: "Piazza dell’Anfiteatro, 51" },
+      { name: "Osteria la Dritta", rating: 4.8, type: "Restaurant", address: "Piazza San Francesco, 33" }
+    ],
+    "Gênes": [
+      { name: "La Voglia di Genova · A Coae de Zena", rating: 4.7, type: "Cuisine de Ligurie", address: "Salita di Coccagna, 10 R" },
+      { name: "Settepolpette", rating: 4.7, type: "Cuisine de Ligurie", address: "Piazza della Raibetta, 9R/11R" },
+      { name: "Trattoria del Boia", rating: 4.6, type: "Cuisine de Ligurie", address: "Piazza Cavour, 7R" }
+    ],
+    "Meylan": [
+      { name: "La Bonne Pâte Meylan", rating: 4.9, type: "Restaurant", address: "2 place des Tuileaux" },
+      { name: "Restaurant Pizzeria Terrazza Meylan", rating: 4.7, type: "Restaurant italien", address: "58 avenue de la Chartreuse" },
+      { name: "A l’Epicerie Meylan", rating: 4.6, type: "Restaurant", address: "34 avenue de Verdun" }
+    ]
+  },
 
   ztlInfo: [
     { city: "Asti", label: "Carte officielle ZTL / ZTM", url: "https://www.comune.asti.it/amministrazione/documenti-dati/documenti/mappa-ztl-ztm-aggiornata-al-01062025", note: "Carte municipale de juin 2025 · tracés non intégrés." },

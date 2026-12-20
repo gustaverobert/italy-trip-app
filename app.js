@@ -49,7 +49,9 @@ window.Via = (() => {
     users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/>',
     note: '<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
-    chevron: '<path d="m9 5 7 7-7 7"/>'
+    chevron: '<path d="m9 5 7 7-7 7"/>',
+    camera: '<path d="M4 7h3l2-3h6l2 3h3v13H4Z"/><circle cx="12" cy="13" r="4"/>',
+    languages: '<path d="M4 5h10M9 3v2m-3 2c1 4 4 7 8 9m-6-4c1 2 3 4 6 5M13 21l4-10 4 10m-6-3h4"/>'
   };
   function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.pin}</svg>`; }
   function esc(value) {
@@ -80,11 +82,25 @@ window.Via = (() => {
   function formatDateTime(timestamp) {
     return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(timestamp));
   }
-  function formatMoney(value) { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(value) || 0); }
   function currentDay() { return DATA.days[state.dayIndex]; }
   function getPlace(id) { return DATA.places[id] ? { id, ...DATA.places[id] } : null; }
   function getStay(id) { return DATA.stays.find(stay => stay.id === id) || null; }
   function getStopPlaces(day = currentDay()) { return day.stopIds.map(getPlace).filter(Boolean); }
+  function getRoutePlaces(day = currentDay()) { return (day.routeIds || day.stopIds).map(getPlace).filter(Boolean); }
+  function getExploreCities(day = currentDay()) {
+    if (day.exploreCities?.length) return day.exploreCities;
+    const places = getStopPlaces(day);
+    return places.length ? [places.at(-1).city] : [];
+  }
+  function getExploreCity(day = currentDay()) {
+    const cities = getExploreCities(day);
+    const selected = state.exploreCities[day.date];
+    return cities.includes(selected) ? selected : cities[0];
+  }
+  function getCityPlace(city) {
+    const entry = Object.entries(DATA.places).find(([, place]) => place.city === city);
+    return entry ? { id: entry[0], ...entry[1] } : null;
+  }
   function getDayCities(day = currentDay()) {
     const places = getStopPlaces(day);
     const stay = getStay(day.stayId);
@@ -93,12 +109,10 @@ window.Via = (() => {
   }
   function getLegs(day = currentDay()) {
     if (day.driving === false) return [];
-    const places = getStopPlaces(day);
+    const places = getRoutePlaces(day);
     return places.slice(0, -1).map((from, index) => ({ from, to: places[index + 1] }));
   }
 
-  const legacyExpenses = readStore('via-expenses', []);
-  const savedExpenses = readStore('via.expenses.v2', null);
   const defaultChecks = ['Pièces d’identité', 'Billets et QR codes hors ligne', 'Réservations et codes d’arrivée', 'Documents du véhicule', 'Parkings hors ZTL vérifiés', 'Chargeurs et adaptateur'];
   const savedChecks = readStore('via.checks.v2', null);
   const legacyChecks = readStore('via-checks', null);
@@ -107,7 +121,7 @@ window.Via = (() => {
 
   const state = {
     tab: 'today', dayIndex: initialDayIndex(),
-    expenses: savedExpenses || legacyExpenses.map(expense => ({ id: uid(), date: DATA.days[0].date, createdAt: Date.now(), ...expense })),
+    exploreCities: readStore('via.exploreCities.v1', {}),
     currentParking: readStore('via.currentParking.v2', null),
     parkings: readStore('via.parkings.v2', []),
     legProgress: readStore('via.legProgress.v2', {}),
@@ -162,6 +176,10 @@ window.Via = (() => {
     });
   }
   function openUrl(url) { window.open(url, '_blank', 'noopener,noreferrer'); }
+  function wazeUrl(place) {
+    if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lng))) return 'https://waze.com/';
+    return `https://waze.com/ul?ll=${Number(place.lat).toFixed(6)},${Number(place.lng).toFixed(6)}&navigate=yes`;
+  }
   function directionsTo(destination, travelMode = 'driving', origin = null) {
     const destinationValue = destination && typeof destination === 'object'
       ? (Number.isFinite(destination.lat) && Number.isFinite(destination.lng) ? `${destination.lat},${destination.lng}` : destination.address || destination.name)
@@ -255,23 +273,33 @@ window.Via = (() => {
       return `<div class="next-leg"><p class="eyebrow">PROCHAINE ÉTAPE</p><h3>Trajets du jour terminés</h3><p class="small muted mt-8">Vous pouvez réinitialiser le suivi pour ce jour.</p><button class="button sand small mt-12" type="button" data-action="reset-legs">Réinitialiser</button></div>`;
     }
     const leg = legs[progress];
-    return `<div class="next-leg"><div style="display:flex;justify-content:space-between;gap:10px"><p class="eyebrow">PROCHAIN TRAJET</p><span class="leg-progress">${progress + 1} / ${legs.length}</span></div>
+    const places = getRoutePlaces(day);
+    const traffic = api.routing?.markup(day.date) || '<div class="traffic-loading">Calcul de la route la plus courte avec le trafic en temps réel…</div>';
+    return `<div class="next-leg"><div class="next-leg-heading"><p class="eyebrow">PROCHAIN TRAJET · JOUR COMPLET</p><span class="leg-progress">${progress + 1} / ${legs.length}</span></div>
       <div class="leg-route"><strong>${esc(leg.from.name)}</strong>${icon('arrow')}<strong>${esc(leg.to.name)}</strong></div>
-      <div class="button-row"><button class="button primary small" type="button" data-action="directions-leg" data-index="${progress}">${icon('navigation')} Itinéraire</button><button class="button sand small" type="button" data-action="complete-leg">Étape suivante</button></div></div>`;
+      <ol class="route-stop-list" aria-label="Itinéraire complet du jour">${places.map((place, index) => `<li><span>${index + 1}</span><strong>${esc(place.name)}</strong></li>`).join('')}</ol>
+      <div id="dayTraffic" class="traffic-summary" data-day="${esc(day.date)}">${traffic}</div>
+      <div class="button-row"><a class="button primary small" href="${esc(wazeUrl(leg.to))}" aria-label="Ouvrir la prochaine destination dans Waze">${icon('navigation')} Itinéraire Waze</a><button class="button sand small" type="button" data-action="complete-leg">Étape suivante</button></div>
+      <p class="form-help">Le résumé Google porte sur toutes les étapes, dans leur ordre prévu. Waze ouvre directement la prochaine destination ; ajoutez les autres arrêts dans Waze si nécessaire.</p></div>`;
   }
   function stayMarkup(day) {
     const stay = getStay(day.stayId);
     if (!stay) return `<div class="card empty"><strong>Aucune nuit renseignée</strong>${day.date === '2027-01-01' ? 'L’hébergement à Gênes reste à définir.' : 'Retour prévu sans nuitée à l’hôtel.'}</div>`;
     const place = getPlace(stay.placeId);
-    return `<div class="card stay-mini"><span class="place-icon">${icon('bed')}</span><div style="flex:1;min-width:0"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p><button class="text-button" type="button" data-action="tab" data-tab="tickets">Réservation & accès →</button></div><button class="icon-button soft" type="button" data-action="directions-place" data-place-id="${esc(place.id)}" aria-label="Itinéraire vers ${esc(place.name)}">${icon('navigation')}</button></div>${stay.warning ? `<div class="notice">${icon('alert')} ${esc(stay.warning)}</div>` : ''}`;
+    return `<div class="card stay-mini"><span class="place-icon">${icon('bed')}</span><div class="stay-mini-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div></div>${stay.warning ? `<div class="notice">${icon('alert')} ${esc(stay.warning)}</div>` : ''}`;
   }
-  function budgetMarkup() {
-    const total = state.expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-    const recent = [...state.expenses].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 3);
-    return `<div class="quick-grid">
-      <button class="quick-card" type="button" data-action="add-expense"><span class="place-icon sand">${icon('wallet')}</span><strong>Dépense express</strong><small>Ajouter en quelques secondes</small><span class="quick-value">${formatMoney(total)}</span></button>
-      <button class="quick-card" type="button" data-action="tab" data-tab="tickets"><span class="place-icon">${icon('ticket')}</span><strong>Mes billets</strong><small>QR codes et accès hors ligne</small><span class="quick-value">${DATA.tickets.length} pass</span></button>
-    </div>${recent.length ? `<div class="card expense-list">${recent.map(expense => `<div class="expense-row"><div class="expense-copy"><strong>${esc(expense.label)}</strong><small>${esc(expense.category || 'Autre')} · ${esc(formatDate(expense.date, { weekday: undefined }))}</small></div><strong>${formatMoney(expense.amount)}</strong><button class="delete-button" type="button" data-action="delete-expense" data-id="${esc(expense.id)}" aria-label="Supprimer ${esc(expense.label)}">${icon('trash')}</button></div>`).join('')}</div>` : ''}`;
+  function exploreChips(day, city) {
+    const cities = getExploreCities(day);
+    if (cities.length < 2) return '';
+    return `<div class="chip-row explore-chips" aria-label="Choisir la ville à découvrir">${cities.map(entry => `<button class="chip${entry === city ? ' active' : ''}" type="button" data-action="select-explore-city" data-city="${esc(entry)}">${esc(entry)}</button>`).join('')}</div>`;
+  }
+  function highlightsMarkup(day, city) {
+    const highlights = (DATA.highlights[city] || []).slice(0, 3);
+    return `<section class="content-section"><div class="section-heading"><h2>Incontournables</h2><span class="section-meta">3 à découvrir · ${esc(city)}</span></div>${exploreChips(day, city)}<div class="card highlight-list">${highlights.map((place, index) => `<article class="highlight-item"><span class="highlight-number">${String(index + 1).padStart(2, '0')}</span><div><h3>${esc(place.name)}</h3><p>${esc(place.detail)}</p></div></article>`).join('')}</div></section>`;
+  }
+  function restaurantsMarkup(day, city) {
+    const content = api.restaurants?.markup(city) || '<div class="card empty">Chargement des bonnes adresses…</div>';
+    return `<section class="content-section"><div class="section-heading"><h2>Restaurants · bons plans</h2><span class="section-meta">3 adresses · ≥ 4,5 ★</span></div>${exploreChips(day, city)}<div id="restaurantResults" data-city="${esc(city)}">${content}</div></section>`;
   }
   function parkingMarkup() {
     const parking = state.currentParking;
@@ -286,6 +314,8 @@ window.Via = (() => {
     const temperature = state.weather?.data?.current?.temperature_2m;
     const weatherCode = state.weather?.data?.current?.weather_code;
     const item = nowInfo.item;
+    const exploreCity = getExploreCity(day);
+    const nextLeg = nextLegMarkup(day);
     $('#todayContent').innerHTML = `
       <div class="hero">
         <img class="hero-image" src="./assets/images/${esc(image)}.jpg" alt="${esc(destination?.city || day.title)}">
@@ -294,14 +324,17 @@ window.Via = (() => {
       </div>
       <div class="today-sheet">
         <div class="chip-row day-chips" aria-label="Choisir une journée">${DATA.days.map((entry, index) => `<button class="chip${index === state.dayIndex ? ' active' : ''}" type="button" data-action="select-day" data-index="${index}">${esc(entry.short)}</button>`).join('')}</div>
-        <section class="now-card"><p class="eyebrow">${esc(nowInfo.label)}</p><div class="now-meta">${icon(item.time ? 'clock' : 'calendar')} ${item.time ? esc(item.time) + (item.endTime ? `–${esc(item.endTime)}` : '') : 'Horaire flexible'}</div><h3>${esc(item.title)}</h3><p>${esc(item.detail)}</p>${item.ticketId ? `<button class="button small" type="button" data-action="open-ticket" data-id="${esc(item.ticketId)}">${icon('ticket')} Voir le billet</button>` : `<button class="button small" type="button" data-action="directions-place" data-place-id="${esc(item.placeId)}">${icon('navigation')} Ouvrir dans Maps</button>`}</section>
+        <section class="now-card"><p class="eyebrow">${esc(nowInfo.label)}</p><div class="now-meta">${icon(item.time ? 'clock' : 'calendar')} ${item.time ? esc(item.time) + (item.endTime ? `–${esc(item.endTime)}` : '') : 'Horaire flexible'}</div><h3>${esc(item.title)}</h3><p>${esc(item.detail)}</p>${item.ticketId ? `<button class="button small" type="button" data-action="open-ticket" data-id="${esc(item.ticketId)}">${icon('ticket')} Voir le billet</button>` : ''}</section>
         <section class="content-section"><div class="section-heading"><h2>Au programme</h2><span class="section-meta">${esc(day.short)}</span></div><div class="card schedule-list">${scheduleMarkup(day, nowInfo)}</div></section>
-        ${nextLegMarkup(day) ? `<section class="content-section">${nextLegMarkup(day)}</section>` : ''}
+        ${highlightsMarkup(day, exploreCity)}
+        ${nextLeg ? `<section class="content-section">${nextLeg}</section>` : ''}
         <section class="content-section"><div class="section-heading"><h2>Logement ce soir</h2></div>${stayMarkup(day)}</section>
         <section class="content-section"><div class="card weather-card"><div class="section-heading"><h2>Météo heure par heure</h2><button class="text-button" type="button" data-action="refresh-weather">Actualiser</button></div>${weatherHoursMarkup()}</div></section>
-        <section class="content-section"><div class="section-heading"><h2>Budget express</h2><span class="section-meta">Sur cet appareil</span></div>${budgetMarkup()}</section>
+        ${restaurantsMarkup(day, exploreCity)}
         <section class="content-section"><div class="section-heading"><h2>Stationnement</h2><span class="section-meta">Repère privé local</span></div>${parkingMarkup()}</section>
       </div>`;
+    api.routing?.mount();
+    api.restaurants?.mount(exploreCity);
   }
 
   async function refreshWeather(source = 'gps') {
@@ -331,14 +364,6 @@ window.Via = (() => {
       toast(source === 'gps' ? 'Météo locale actualisée' : 'Météo de l’étape actualisée');
     } catch (error) { state.weatherError = error.message || 'Impossible de charger la météo.'; toast(state.weatherError); }
     finally { state.weatherLoading = false; renderToday(); }
-  }
-
-  function openExpenseForm() {
-    openModal('Une dépense, vite notée', `<form id="expenseForm">
-      <div class="field-row"><div class="field"><label for="expenseAmount">Montant (€)</label><input id="expenseAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="18,50" required></div><div class="field"><label for="expenseDate">Date</label><input id="expenseDate" name="date" type="date" value="${esc(currentDay().date)}" required></div></div>
-      <div class="field"><label for="expenseLabel">Pour quoi ?</label><input id="expenseLabel" name="label" maxlength="100" placeholder="Déjeuner, musée, péage…" required></div>
-      <div class="field"><label for="expenseCategory">Catégorie</label><select id="expenseCategory" name="category"><option>Repas</option><option>Transport</option><option>Visite</option><option>Hébergement</option><option>Parking</option><option>Autre</option></select></div>
-      <button class="button primary full" type="submit">Enregistrer la dépense</button><p class="form-help">Les dépenses sont enregistrées uniquement dans ce navigateur.</p></form>`);
   }
 
   function openParkingForm(values = {}, edit = false) {
@@ -438,12 +463,10 @@ window.Via = (() => {
   Object.assign(actions, {
     tab: button => setTab(button.dataset.tab),
     'select-day': button => { state.dayIndex = Number(button.dataset.index); renderToday(); api.maps?.onDayChange(); },
+    'select-explore-city': button => { const day = currentDay(); state.exploreCities[day.date] = button.dataset.city; save('via.exploreCities.v1', state.exploreCities); renderToday(); },
     'close-modal': closeModal,
-    install: () => openModal('Installer Via sur iPhone', `<ol class="install-steps"><li>Ouvrez ce site dans <strong>Safari</strong>.</li><li>Touchez le bouton <strong>Partager</strong> <span aria-hidden="true">↗</span> dans la barre Safari.</li><li>Choisissez <strong>« Sur l’écran d’accueil »</strong>, puis <strong>Ajouter</strong>.</li></ol><div class="notice info">Lancez ensuite Via depuis son icône. Les billets, notes et repères restent disponibles hors connexion après la première visite.</div>`),
     'refresh-weather': () => refreshWeather('gps'),
     'weather-destination': () => refreshWeather('destination'),
-    'add-expense': openExpenseForm,
-    'delete-expense': button => { state.expenses = state.expenses.filter(expense => expense.id !== button.dataset.id); save('via.expenses.v2', state.expenses); renderToday(); toast('Dépense supprimée'); },
     'parking-gps': async () => { toast('Recherche de votre position…'); try { const position = await getPosition(); openParkingForm({ lat: position.coords.latitude, lng: position.coords.longitude }); } catch (error) { toast(error.message); } },
     'parking-form': () => openParkingForm(state.currentParking || {}, Boolean(state.currentParking)),
     'parking-directions': () => { if (state.currentParking) directionsTo(state.currentParking, 'walking'); },
@@ -451,14 +474,6 @@ window.Via = (() => {
     'complete-leg': () => { const day = currentDay(); const legs = getLegs(day); state.legProgress[day.date] = Math.min((Number(state.legProgress[day.date]) || 0) + 1, legs.length); save('via.legProgress.v2', state.legProgress); renderToday(); },
     'reset-legs': () => { const day = currentDay(); state.legProgress[day.date] = 0; save('via.legProgress.v2', state.legProgress); renderToday(); },
     'directions-place': button => { const place = getPlace(button.dataset.placeId); if (place) directionsTo(place); },
-    'directions-leg': button => { const leg = getLegs()[Number(button.dataset.index)]; if (leg) directionsTo(leg.to, 'driving', leg.from); },
-    'open-day-route': () => {
-      const places = getStopPlaces(); if (places.length < 2) { toast('Cette journée ne contient qu’une étape.'); return; }
-      const coordinates = places.map(place => `${place.lat},${place.lng}`);
-      const params = new URLSearchParams({ api: '1', origin: coordinates[0], destination: coordinates.at(-1), travelmode: currentDay().driving === false ? 'walking' : 'driving' });
-      if (coordinates.length > 2) params.set('waypoints', coordinates.slice(1, -1).join('|'));
-      openUrl(`https://www.google.com/maps/dir/?${params.toString()}`);
-    },
     'open-ticket': button => { setTab('tickets'); setTimeout(() => document.getElementById(`ticket-${button.dataset.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); },
     'show-qr': button => showQr(button.dataset.ticket, Number(button.dataset.holder)),
     'add-document': button => openDocumentForm(button.dataset.stayId || ''),
@@ -470,12 +485,6 @@ window.Via = (() => {
     'fill-current-coords': async button => { const form = document.getElementById(button.dataset.form); if (!form) return; toast('Recherche de votre position…'); try { const position = await getPosition(); form.elements.lat.value = position.coords.latitude; form.elements.lng.value = position.coords.longitude; toast('Coordonnées ajoutées'); } catch (error) { toast(error.message); } }
   });
 
-  forms.expenseForm = form => {
-    const data = new FormData(form); const amount = Number(data.get('amount'));
-    if (!Number.isFinite(amount) || amount <= 0) { toast('Saisissez un montant valide.'); return; }
-    state.expenses.push({ id: uid(), amount, label: String(data.get('label')).trim(), category: data.get('category'), date: data.get('date'), createdAt: Date.now() });
-    save('via.expenses.v2', state.expenses); closeModal(); renderToday(); toast('Dépense enregistrée');
-  };
   forms.parkingForm = form => {
     const data = new FormData(form); const lat = Number(data.get('lat')); const lng = Number(data.get('lng'));
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { toast('Coordonnées GPS invalides.'); return; }
@@ -500,19 +509,13 @@ window.Via = (() => {
     catch { button.disabled = false; button.textContent = 'Enregistrer hors ligne'; toast('Stockage plein ou indisponible. Essayez un fichier plus léger.'); }
   };
 
-  function updateNetwork() {
-    const online = navigator.onLine;
-    $('#networkStatus').classList.toggle('offline', !online);
-    $('#networkLabel').textContent = online ? 'En ligne' : 'Hors ligne';
-  }
   function renderAll() {
     renderToday(); renderTickets();
     api.maps?.renderDayTabs(); api.maps?.renderLists();
     api.guide?.render();
   }
   function init() {
-    renderAll(); updateNetwork(); loadDocuments(); api.maps?.loadZtl();
-    window.addEventListener('online', updateNetwork); window.addEventListener('offline', updateNetwork);
+    renderAll(); loadDocuments(); api.maps?.loadZtl();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
 
@@ -533,8 +536,8 @@ window.Via = (() => {
 
   const api = {
     DATA, CONFIG, state, actions, forms, $, $$, icon, esc, readStore, save, uid, localISODate,
-    formatDate, formatDateTime, formatMoney, currentDay, getPlace, getStay, getStopPlaces, getDayCities, getLegs,
-    toast, copyText, openModal, closeModal, getPosition, openUrl, directionsTo, setTab,
+    formatDate, formatDateTime, currentDay, getPlace, getStay, getStopPlaces, getRoutePlaces, getExploreCities, getExploreCity, getCityPlace, getDayCities, getLegs,
+    toast, copyText, openModal, closeModal, getPosition, openUrl, wazeUrl, directionsTo, setTab,
     renderToday, renderTickets, renderAll, refreshWeather, weatherIcon
   };
   return api;

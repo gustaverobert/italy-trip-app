@@ -4,39 +4,42 @@ PWA française pour iPhone, pensée comme un carnet de voyage italien. Interface
 
 **URL GitHub Pages :** https://gustaverobert.github.io/italy-trip-app/
 
-Aucun framework, aucun build et aucun CDN JavaScript ne sont nécessaires pour le noyau de l’application.
+Aucun framework ni build n’est nécessaire. Le noyau, les photos, les QR et les suggestions de secours sont servis localement.
 
 ## Les quatre onglets
 
 ### 1. Aujourd’hui
 - Programme par journée et rendez-vous « en ce moment » / « prochain » lorsque la date correspond.
-- Prochain trajet avec suivi manuel des étapes et lancement Google Maps.
+- **Trois incontournables** par ville étape, avec sélecteur de ville pour les journées à plusieurs étapes. Ces cartes ne contiennent ni bouton Itinéraire ni bouton Maps.
+- **Itinéraire du jour complet** avec les logements comme points de départ/arrivée, distance totale et durée avec trafic.
+- Google Routes demande une route `SHORTER_DISTANCE` en mode `TRAFFIC_AWARE_OPTIMAL`. L’application choisit la route étiquetée comme la plus courte ou, à défaut, la distance minimale parmi les routes retournées. L’ordre prévu des étapes est conservé.
+- Bouton **Itinéraire Waze** avec deep link direct vers l’application Waze. Waze ouvre la prochaine destination ; pour une journée à plusieurs arrêts, les autres étapes sont à ajouter dans Waze.
 - Météo horaire Open-Meteo autour de la position GPS du téléphone ou de la ville sélectionnée.
-- Dépense express, total et dernières dépenses.
-- Repère « Où est la voiture ? » avec coordonnées GPS, note et itinéraire piéton.
-- Logement du soir et avertissements sur les informations à vérifier.
+- **Trois restaurants** par ville, uniquement avec une note Google d’au moins **4,5/5** et un positionnement petit budget / bon rapport qualité-prix.
+- Logement du soir sans boutons de navigation ou de réservation, stationnement GPS/manuel.
+- L’ancien bloc Budget express et ses dépenses ont été supprimés.
 
 ### 2. Billets
-- QR codes **originaux extraits et décodés** des trois PDF, agrandissables et disponibles hors ligne.
-- Uniquement les informations utiles : titulaire, date, créneau, validité, prix, accès et références.
+- **Quatre QR originaux extraits et décodés** : deux Brunelleschi Pass et deux Cappelle Medicee, dont celui de Chloé.
+- QR agrandissables et disponibles hors ligne, avec uniquement les informations utiles et les alertes de cohérence des PDF.
 - Hébergements, confirmations et codes d’auto-enregistrement à importer.
-- Documents véhicule, identité, transport et autres pièces jointes dans IndexedDB.
-- Codes importés masqués par défaut ; pièces jointes ouvertes uniquement à la demande.
+- Documents véhicule, identité, transport et autres pièces jointes dans IndexedDB ; codes masqués par défaut.
 
 ### 3. Carte
+- Clé Google Maps déjà renseignée dans `config.js` et utilisée automatiquement.
 - Google Maps centré sur l’étape ou sur la position GPS du téléphone.
-- Journées, étapes, logement, wishlist et parkings avec boutons GPS.
+- Journées, étapes réelles, logement, wishlist et parkings avec boutons GPS.
 - Calques personnalisables : itinéraire, wishlist, parkings et ZTL.
 - Polygones ZTL issus des données municipales de Florence, Bologne, Pise, Lucques et Gênes ; lien officiel pour Asti.
-- Mode simplifié sans clé : iframe Google Maps, géolocalisation, listes et itinéraires restent utilisables.
+- Mode simplifié de secours si la clé est refusée sur un domaine.
 
 ### 4. Guide
 - Riposo, ZTL, fêtes, numéros d’urgence cliquables et glossaire italien hors ligne.
-- Wishlist restaurants/activités par ville, avec géocodage Nominatim facultatif.
-- Checklist partageable par iOS et importable par l’autre personne **(copie, pas de synchronisation temps réel)**.
-- Notes de voyage, moments favoris et partage du carnet.
+- **Juste sous le mot du jour**, traduction d’un texte saisi italien → français avec MyMemory.
+- Juste en dessous, **photo en direct façon Lens** : appareil photo natif iPhone, OCR italien local avec Tesseract.js, texte reconnu modifiable puis traduction française.
+- Wishlist restaurants/activités par ville, checklist partageable/importable **(copie, pas de synchronisation temps réel)** et notes/highlights.
 
-## Publier sur GitHub Pages
+## Publier et installer sur iPhone
 
 1. Pousser le contenu à la racine de la branche `main`.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
@@ -44,76 +47,94 @@ Aucun framework, aucun build et aucun CDN JavaScript ne sont nécessaires pour l
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
 5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker et met les ressources en cache.
 
+Le bouton d’installation dans l’en-tête et l’indicateur « En ligne » ont été retirés ; l’installation native iOS reste disponible par le menu Partager de Safari.
+
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis recréer le raccourci.
 
-## Activer tous les calques Google Maps
+## Google Cloud : carte, trafic et restaurants
 
-Sans clé, l’onglet Carte utilise le mode simplifié. Pour afficher les marqueurs multiples, la ligne du trajet et les polygones ZTL directement sur Google Maps :
+La clé fournie est dans `config.js`. Une clé côté client est nécessairement visible ; les restrictions Google Cloud sont indispensables.
 
-1. Créer une clé dans Google Cloud et activer **Maps JavaScript API**.
-2. Restreindre la clé au referrer `https://gustaverobert.github.io/italy-trip-app/*` et à cette seule API.
-3. Dans Via → **Carte → bouton de configuration**, coller la clé. Elle est stockée uniquement dans ce navigateur.
-4. Alternative pour tous les appareils : renseigner `googleMapsApiKey` dans `config.js`. Une clé côté client reste visible ; les restrictions Google Cloud sont donc indispensables.
+Activer les trois services suivants dans le projet Google Cloud, avec facturation :
 
-La facturation et les quotas éventuels dépendent du compte Google Cloud.
+1. **Maps JavaScript API** : fond de carte, repères et polygones ZTL.
+2. **Routes API** : distance, route la plus courte et durée avec trafic en temps réel.
+3. **Places API (New)** : notes, tarifs et sélection des restaurants en direct.
 
-## Personnaliser le voyage
+Restreindre la clé au referrer `https://gustaverobert.github.io/italy-trip-app/*` et aux seules API nécessaires. Le bouton de configuration de l’onglet Carte permet seulement un remplacement local sur un appareil.
 
-- `data.js` : dates, étapes, horaires, logements, billets, glossaire et sources ZTL.
-- `assets/images/` : photos locales des villes.
-- `assets/tickets/` : images des QR originaux.
-- `data/ztl.geojson` : polygones et attribution des ZTL.
-- `config.js` : clé Google Maps facultative.
-- `styles.css` : palette et mise en page.
+**État testé le 21 décembre 2026 :** Maps JavaScript fonctionne sur le domaine GitHub Pages. Routes et Places répondent `PERMISSION_DENIED` avec la clé testée. Il faut donc activer/autoriser ces deux services pour leur mode direct. En attendant :
+- le trajet affiche une explication et n’invente aucune distance ;
+- les restaurants affichent une sélection de secours datée, issue de recherches publiques Google Maps « restaurants pas chers » ;
+- le bouton Waze reste utilisable.
 
-Les trajets sans billet ont volontairement le statut **horaire flexible / à confirmer**. Ne pas les transformer en horaires précis sans information source.
+Les routes sont mises en cache dix minutes et les restaurants six heures pour limiter les appels facturés.
+
+## Restaurants : critères et secours
+
+En mode direct, `restaurants.js` demande à Google Places :
+- `minRating: 4.5` ;
+- type de lieu `restaurant` avec filtre strict ;
+- niveaux de prix `INEXPENSIVE` ou `MODERATE` ;
+- exclusion des établissements définitivement fermés.
+
+Les résultats sont triés par note, tarif puis nombre d’avis et limités à trois. Si moins de trois résultats directs sont disponibles, la sélection de secours complète la liste en le signalant.
+
+Le secours dans `data.js` contient trois adresses par ville, toutes notées au moins 4,5 lors du relevé public du **21 décembre 2026**. Chaque carte possède un lien Google Maps pour revérifier la note, l’adresse, les horaires et les prix. Les notes et le rapport qualité-prix peuvent évoluer.
 
 ## Hors ligne et services en ligne
 
-Le service worker met en cache le HTML, CSS, JavaScript, les icônes, les photos, les QR et le GeoJSON. Sont ensuite disponibles hors ligne : programme, billets statiques, documents importés, budget, stationnement, wishlist, checklist, notes et glossaire.
+Le service worker met en cache le HTML, CSS, JavaScript, les icônes, les photos, les quatre QR, le GeoJSON et les suggestions de secours. Sont disponibles hors ligne : programme, incontournables, restaurants de secours, billets, documents importés, stationnement, wishlist, checklist, notes et glossaire.
 
-Nécessitent Internet : fonds Google Maps, itinéraires, météo actualisée, géocodage d’une nouvelle adresse et partage système. La dernière météo reçue reste visible hors ligne avec son horodatage.
+Nécessitent Internet : fonds Google Maps, calcul du trafic, actualisation Places, itinéraires Waze, météo actualisée, géocodage, traduction MyMemory et premier chargement de Tesseract/des données OCR italiennes.
 
 ## Confidentialité — important
 
-- **GitHub Pages est public.** Les QR musée intégrés dans `assets/tickets/` et leurs valeurs dans `data.js` sont accessibles à toute personne ayant l’URL. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
-- Les PDF sources sont exclus par `.gitignore` et retirés du prochain commit. Ils restent dans le dossier local. **L’historique Git précédent les contient encore** : supprimer un fichier dans un nouveau commit n’efface pas l’historique. Pour une confidentialité réelle, il faudrait nettoyer l’historique et demander de nouveaux billets aux émetteurs.
-- Les documents importés sur l’iPhone restent dans IndexedDB, **sans chiffrement ni synchronisation**. Ils ne sont pas envoyés à GitHub. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
-- Budget, notes, checklist, wishlist et parkings utilisent localStorage. Faire des exports/partages de sauvegarde pour les informations importantes.
+- **GitHub Pages et la clé Google côté client sont publics.** Restreindre la clé et surveiller les quotas/facturation.
+- Les quatre QR musée intégrés dans `assets/tickets/` et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
+- Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git. Ils restent dans le dossier local. **L’historique Git précédent contient encore les anciens PDF** : un nouveau commit ne les efface pas. Pour une confidentialité réelle, il faudrait nettoyer l’historique et demander de nouveaux billets aux émetteurs.
+- Les documents importés restent dans IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
+- Stationnement, wishlist, checklist et notes utilisent localStorage.
+- La photo et l’OCR restent sur l’appareil. **Le texte saisi ou reconnu est transmis à MyMemory** pour la traduction. Ne pas photographier/traduire de documents confidentiels.
 - La géolocalisation n’est demandée qu’à la suite d’une action explicite.
 
 ## Points à vérifier avant le départ
 
-- Villa Rosazza est géolocalisée à **San Salvatore Monferrato**, et non à Asti : vérifier réservation et point de départ.
+- L’adresse de **Villa Rosazza à San Salvatore Monferrato est vérifiée** ; l’ancienne alerte rouge a été supprimée.
 - L’hébergement à Gênes pour la nuit du 1er janvier reste à définir.
-- Les confirmations et codes d’arrivée des logements ne figuraient pas dans les fichiers fournis : ils sont à importer.
-- Le PDF de Chloé contient une incohérence de nom entre une ligne produit et le bloc « User Information » ; une alerte est affichée.
-- Le PDF des Cappelle Medicee confirme **un seul billet nominatif**, pour Gustave ; aucun second titulaire n’est inventé.
-- Horaires ZTL, ouvertures pendant les fêtes et signalisation sur place doivent être revérifiés.
+- Les confirmations et codes d’arrivée des logements restent à importer.
+- Les PDF de Chloé contiennent des incohérences de nom signalées dans les billets. Les QR sont distincts et ont été décodés, mais les documents originaux doivent être contrôlés.
+- Horaires ZTL, ouvertures pendant les fêtes, accès aux monuments, notes/prix des restaurants et signalisation sur place doivent être revérifiés.
 
 ## Structure
 
 ```text
 index.html                 Coquille et navigation
 styles.css                 Design mobile et safe areas iOS
-app.js                     Noyau, Aujourd’hui, Billets, IndexedDB
+app.js                     Noyau, Aujourd’hui et Billets
 map.js                     Google Maps, GPS et calques
+routing.js                 Routes Google, distance minimale et trafic
+data.js                    Voyage, incontournables et restaurants de secours
+restaurants.js             Filtres Google Places et sélection de trois adresses
+translate.js               MyMemory, appareil photo et OCR Tesseract
 guide.js                   Guide, wishlist, checklist et notes
-data.js                    Données modifiables du voyage
-config.js                  Configuration Google Maps
+config.js                  Clé Google publique côté client
 manifest.webmanifest       Installation PWA
 sw.js                      Cache hors ligne
-assets/                    Icônes, photos et QR
+assets/                    Icônes, photos et quatre QR
 data/ztl.geojson           Tracés municipaux
-data/SOURCES.md            Sources, licences et méthode d’extraction
+data/SOURCES.md            Sources, licences et méthodes
 ```
 
 ## Vérifications effectuées
 
-- Syntaxe `node --check` des fichiers JavaScript.
-- Décodage et nouveau décodage des trois images QR extraites.
-- Test Chrome mobile 390 × 844 : quatre onglets, QR, budget, parking, wishlist, checklist, notes et document IndexedDB.
-- Persistance après rechargement et rechargement réel avec le réseau désactivé.
-- Aucune erreur JavaScript console lors du parcours de test.
+- Syntaxe `node --check` de tous les modules JavaScript.
+- Décodage et nouveau décodage des quatre images QR extraites.
+- Tests Chrome mobile 320 et 390 px sans débordement horizontal.
+- Suppression des anciens blocs, trois incontournables/restaurants, liens Waze et quatre QR.
+- Double Google simulé : choix de la route de 180 km contre 200 km, trafic, ordre des étapes et filtres Places validés.
+- Vraie carte Google Maps chargée sur le domaine GitHub Pages sans erreur d’authentification.
+- MyMemory réel testé ; vrai OCR Tesseract testé avec reconnaissance exacte de « Il conto, per favore ».
+- Persistance IndexedDB et rechargement hors ligne avec les quatre QR et les secours.
 
-Voir `data/SOURCES.md` pour les licences des photos, les sources ZTL, OpenStreetMap/Nominatim et les notes d’extraction.
+Voir `data/SOURCES.md` pour les licences, les sources ZTL, les méthodes de relevé et les services en ligne.

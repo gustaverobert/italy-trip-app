@@ -11,6 +11,7 @@
   }
   function infoSection() {
     return `<div class="guide-hero"><p class="eyebrow">LE MOT DU JOUR</p><h2>Buongiorno.</h2><p>Bonjour — de quoi commencer la journée du bon pied.</p></div>
+      ${V.translate?.section() || ''}
       <section class="content-section"><div class="section-heading"><h2>À savoir</h2></div><div class="info-grid">
         <article class="info-card"><span class="place-icon sand">${icon('coffee')}</span><h3>Le riposo</h3><p>Beaucoup de commerces indépendants ferment vers 13 h–16 h. Les horaires varient : vérifiez avant de vous déplacer.</p></article>
         <article class="info-card"><span class="place-icon coral">${icon('car')}</span><h3>Les ZTL</h3><p>Les centres historiques sont souvent réglementés. Garez-vous dehors et ne suivez pas le GPS sans lire les panneaux.</p></article>
@@ -54,8 +55,9 @@
     return `<section class="content-section"><div class="section-heading"><h2>Sources & confidentialité</h2></div><div class="card sources-list">
       <details><summary>Données ZTL et carte</summary><p>Tracés GeoJSON des données ouvertes des villes de Florence, Bologne, Pise, Lucques et Gênes. Asti renvoie vers sa carte municipale. Les fonds et itinéraires utilisent Google Maps. <a href="./data/SOURCES.md" target="_blank" rel="noopener">Voir les sources et licences ↗</a></p></details>
       <details><summary>Photos</summary><p>Photos de villes documentées dans <a href="./data/SOURCES.md" target="_blank" rel="noopener">data/SOURCES.md</a>, avec auteurs et licences. Certaines images ont été recadrées et redimensionnées.</p></details>
-      <details><summary>Données personnelles</summary><p>Budget, stationnement, wishlist, checklist et notes sont stockés dans localStorage. Documents et pièces jointes sont dans IndexedDB. Aucune synchronisation ni aucun chiffrement : protégez votre appareil et exportez vos informations importantes.</p></details>
-      <details><summary>À vérifier avant le départ</summary><p>Les horaires non billettés sont flexibles. Les hébergements sont repris de l’ancien carnet et leurs confirmations restent à ajouter. L’adresse de Villa Rosazza et le nom signalé sur le PDF de Chloé nécessitent une attention particulière.</p></details>
+      <details><summary>Données personnelles</summary><p>Stationnement, wishlist, checklist et notes sont stockés dans localStorage. Documents et pièces jointes sont dans IndexedDB. Aucune synchronisation ni aucun chiffrement : protégez votre appareil et exportez vos informations importantes.</p></details>
+      <details><summary>Traduction & appareil photo</summary><p>La photo reste sur l’appareil et Tesseract effectue l’OCR localement après téléchargement de ses données. Le texte saisi ou reconnu est envoyé à MyMemory pour la traduction italien → français. Ces deux services nécessitent Internet.</p></details>
+      <details><summary>À vérifier avant le départ</summary><p>Les horaires non billettés sont flexibles. Les confirmations d’hébergement restent à ajouter. L’adresse de Villa Rosazza à San Salvatore Monferrato est vérifiée. Les incohérences de nom dans les PDF de Chloé sont signalées dans les billets concernés.</p></details>
     </div></section>`;
   }
   function render() {

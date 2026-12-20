@@ -1,9 +1,9 @@
 /*
  * Configuration publique de Via.
- * Pour activer tous les calques Google Maps, vous pouvez renseigner une clé ici
- * ou utiliser le bouton de configuration dans l’onglet Carte (clé locale à l’appareil).
- * Restreignez toujours la clé au referrer GitHub Pages et à Maps JavaScript API.
+ * Clé publique côté client, utilisée automatiquement pour Maps JavaScript, Routes et Places.
+ * Dans Google Cloud, activez Maps JavaScript API, Routes API et Places API (New).
+ * Restreignez la clé au referrer GitHub Pages et aux seules API nécessaires.
  */
 window.VIA_CONFIG = {
-  googleMapsApiKey: ""
+  googleMapsApiKey: "AIzaSyCPisFCRdCIkYxWybl8HmjNJkYait2RPzA"
 };
