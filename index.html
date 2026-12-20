@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#174a3b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Via">
+  <meta name="description" content="Votre carnet de voyage italien, prêt même hors connexion.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <title>Via — carnet de voyage</title>
+  <!-- QR code generation (client-side, no external image assets required) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <style>
+    /* ===== DESIGN TOKENS ===== */
+    :root{
+      --ink:#172a25;
+      --muted:#78827c;
+      --green:#174a3b;
+      --green2:#276653;
+      --mint:#e7f0ea;
+      --paper:#f6f7f3;
+      --line:#e9ece7;
+      --white:#fff;
+      --sand:#f4eee2;
+      --amber:#b45309;
+      --shadow:0 10px 30px rgba(23,74,59,.08);
+      --shadow-sm:0 4px 12px rgba(23,74,59,.05);
+      --r:20px;
+    }
+    *{box-sizing:border-box}
+    html{-webkit-tap-highlight-color:transparent}
+    body{
+      margin:0;
+      background:var(--paper);
+      color:var(--ink);
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      -webkit-font-smoothing:antialiased;
+      line-height:1.5;
+    }
+    button,input,textarea,select{font:inherit}
+    button{cursor:pointer;color:inherit}
+    a{color:inherit;text-decoration:none}
+
+    /* ===== APP SHELL ===== */
+    .app{
+      max-width:520px;
+      min-height:100dvh;
+      margin:auto;
+      background:var(--paper);
+      position:relative;
+      padding-bottom:calc(86px + env(safe-area-inset-bottom));
+      overflow:hidden;
+    }
+
+    /* ===== HEADER ===== */
+    .top{
+      padding:calc(16px + env(safe-area-inset-top)) 20px 14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .brand{display:flex;gap:10px;align-items:center;font-weight:800;letter-spacing:-0.5px;font-size:19px}
+    .brandmark{
+      width:34px;height:34px;border-radius:13px;background:var(--green);
+      display:grid;place-items:center;color:#fff;box-shadow:var(--shadow-sm)
+    }
+    .brandmark svg{width:18px;height:18px;display:block}
+    .trip-switch{
+      border:1px solid var(--line);background:var(--white);border-radius:999px;
+      padding:8px 14px;font-size:12px;font-weight:700;color:#52625a;backdrop-filter:blur(6px)
+    }
+
+    /* ===== MAIN ===== */
+    .main{padding:0 20px 30px}
+    .section{margin-bottom:26px}
+    .eyebrow{
+      font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;
+      color:var(--green2);margin:0 0 8px
+    }
+    h1{font-size:27px;line-height:1.1;letter-spacing:-0.7px;margin:0 0 6px;font-weight:800}
+    h2{font-size:17px;letter-spacing:-0.4px;margin:0 0 10px;font-weight:700}
+    h3{font-size:14px;margin:0;font-weight:700}
+    .sub{color:var(--muted);font-size:12.5px;margin:0}
+
+    /* ===== HERO ===== */
+    .hero{
+      height:200px;border-radius:26px;overflow:hidden;position:relative;
+      margin:18px 0 16px;background:#8aa396;box-shadow:var(--shadow)
+    }
+    .hero img{width:100%;height:100%;object-fit:cover;display:block}
+    .hero:after{
+      content:"";position:absolute;inset:0;
+      background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(7,25,19,.55) 55%,rgba(7,25,19,.8));
+    }
+    .hero-content{position:absolute;z-index:2;bottom:20px;left:20px;right:20px;color:#fff}
+    .hero-content strong{font-size:22px;letter-spacing:-0.6px;display:block;font-weight:800}
+    .hero-content span{display:block;font-size:12px;margin-top:5px;opacity:.95;font-weight:600}
+    .weather-fab{
+      position:absolute;z-index:3;top:16px;right:16px;
+      background:rgba(255,255,255,.92);border:1px solid var(--line);
+      border-radius:14px;padding:10px 14px;font-size:12px;font-weight:800;color:var(--green);
+      box-shadow:var(--shadow-sm);backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px
+    }
+
+    /* ===== DAY TABS ===== */
+    .daytabs{display:flex;gap:8px;overflow:auto;margin-bottom:16px;scrollbar-width:none}
+    .daytab{
+      flex:none;border:1px solid var(--line);background:var(--white);
+      border-radius:12px;padding:9px 13px;font-size:11.5px;font-weight:750;
+      color:var(--ink);white-space:nowrap
+    }
+    .daytab.active{background:var(--green);color:#fff;border-color:var(--green)}
+
+    /* ===== CARDS ===== */
+    .card{
+      background:var(--white);border:1px solid var(--line);
+      border-radius:var(--r);padding:18px;box-shadow:var(--shadow-sm)
+    }
+    .card + .card,.section .card{margin-top:14px}
+
+    /* ===== ROUTE / PLAN ===== */
+    .trip-stop{
+      display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:13px
+    }
+    .trip-stop:last-child{border:0}
+    .stop-n{
+      flex:none;width:26px;height:26px;border-radius:8px;background:var(--mint);
+      color:var(--green);font-weight:800;font-size:12px;display:grid;place-items:center
+    }
+    .trip-stop b{display:block;font-size:13.5px;font-weight:750}
+    .trip-stop small{color:var(--muted);font-size:11px}
+    .route-caption{
+      display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+      font-size:12px;font-weight:700;color:var(--ink)
+    }
+    .route-caption small{font-size:10.5px;color:var(--muted);font-weight:500}
+
+    /* ===== WEATHER ===== */
+    .weather-row{display:flex;gap:8px;overflow:auto;padding:2px 0 6px;scrollbar-width:none}
+    .hour{
+      flex:none;min-width:62px;text-align:center;padding:12px 6px;border-radius:16px;
+      background:#f7f8f5;border:1px solid var(--line)
+    }
+    .hour small{display:block;font-size:9.5px;color:var(--muted);font-weight:700;letter-spacing:0.4px}
+    .hour span{display:block;font-size:18px;margin:6px 0 2px;font-weight:800}
+    .hour b{display:block;font-size:12px;font-weight:800}
+
+    /* ===== PARKING ===== */
+    .parking{
+      display:flex;align-items:center;gap:12px;background:#edf3ee;
+      border-radius:16px;padding:14px 16px;border:1px solid var(--line)
+    }
+    .parking .iconbox{
+      width:40px;height:40px;border-radius:13px;background:#d9e9dd;
+      color:var(--green);display:grid;place-items:center;font-size:18px;flex:none
+    }
+    .parking-copy{flex:1}
+    .parking-copy small{font-size:10px;color:#62766a;display:block}
+    .parking-copy b{display:block;font-size:13px;margin-top:2px;font-weight:750}
+    .pillbtn{
+      border:1px solid var(--green);border-radius:999px;background:var(--green);
+      color:#fff;padding:9px 14px;font-size:11.5px;font-weight:800
+    }
+    .pillbtn.outline{background:transparent;border:1px solid var(--line);color:var(--green)}
+
+    /* ===== STAY ===== */
+    .stay-card{
+      display:flex;gap:12px;align-items:flex-start;padding:16px;
+      background:#fbfdfc;border:1px solid var(--line);border-radius:16px
+    }
+    .stay-card .iconbox{
+      flex:none;width:40px;height:40px;border-radius:12px;background:var(--mint);
+      color:var(--green);display:grid;place-items:center;font-size:17px
+    }
+    .stay-text{flex:1;min-width:0}
+    .stay-text b{display:block;font-size:14px;font-weight:750}
+    .stay-text small{color:var(--muted);font-size:11px;line-height:1.5}
+    .stay-link{
+      color:var(--green2);font-size:11.5px;font-weight:800;margin-top:6px;display:inline-block
+    }
+    .stay-gps{margin-left:auto;align-self:center}
+
+    /* ===== QUICK ACTIONS ===== */
+    .twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .quick-card{
+      display:flex;flex-direction:column;gap:10px;
+      background:var(--white);border:1px solid var(--line);border-radius:20px;
+      padding:18px 16px;box-shadow:var(--shadow-sm);text-align:center
+    }
+    .quick-card .iconbox{
+      width:48px;height:48px;border-radius:16px;background:var(--mint);
+      color:var(--green);display:grid;place-items:center;font-size:22px;margin:0 auto 2px
+    }
+    .quick-card strong{font-size:14px;font-weight:800}
+    .quick-card span{font-size:11px;color:var(--muted)}
+
+    /* ===== TICKETS ===== */
+    .ticket-pass{
+      overflow:hidden;border:1px solid var(--line);border-radius:20px;
+      background:var(--white);box-shadow:var(--shadow-sm);margin-bottom:14px
+    }
+    .ticket-pass-head{
+      padding:16px 18px 12px;display:flex;justify-content:space-between;align-items:flex-start
+    }
+    .ticket-pass-head h3{font-size:15px;font-weight:800}
+    .ticket-pass-head small{display:block;color:var(--muted);font-size:10.5px;margin-top:4px;line-height:1.4}
+    .ticket-person{
+      padding:14px 18px;border-top:1px dashed #dde8df;display:flex;gap:12px;align-items:center;position:relative
+    }
+    .ticket-person b{font-size:13px;font-weight:800}
+    .ticket-person span{font-size:10.5px;color:var(--muted)}
+    .ticket-qr-wrap{
+      flex:none;width:118px;height:118px;background:var(--white);
+      border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;
+      overflow:hidden;box-shadow:var(--shadow-sm)
+    }
+    .ticket-qr-wrap canvas{width:110px;height:110px;display:block;image-rendering:pixelated}
+    .ticket-qr-empty{
+      width:110px;height:110px;border:2px dashed var(--line);border-radius:12px;
+      color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px
+    }
+    .ticket-code{
+      font-size:10px;color:var(--muted);text-align:center;word-break:break-all;padding:0 4px 4px;line-height:1.4
+    }
+    .ticket-data{
+      padding:0 18px 14px;font-size:11.5px;color:#55665d;line-height:1.6
+    }
+    .ticket-actions{
+      display:flex;gap:8px;padding:0 18px 14px
+    }
+    .outline-btn{
+      border:1px solid var(--line);background:var(--white);color:var(--green);
+      border-radius:11px;padding:8px 11px;font-size:10.5px;font-weight:800;white-space:nowrap
+    }
+
+    /* ===== LIST TICKETS (IndexedDB) ===== */
+    .ticket-list-item{
+      display:flex;align-items:center;gap:12px;padding:14px 18px;
+      border-bottom:1px solid var(--line);font-size:13px
+    }
+    .ticket-list-item:last-child{border:0}
+    .ticket-list-item .iconbox{flex:none}
+    .ticket-list-body{flex:1;min-width:0}
+    .ticket-list-body b{display:block;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ticket-list-body small{font-size:10.5px;color:var(--muted)}
+
+    /* ===== MAP ===== */
+    .mapbox{
+      height:300px;border-radius:24px;overflow:hidden;position:relative;
+      background:#e6ebe3;border:1px solid var(--line);box-shadow:var(--shadow-sm);margin-bottom:12px
+    }
+    .mapbox iframe{width:100%;height:100%;border:0;display:block}
+    .map-caption{
+      display:flex;justify-content:space-between;align-items:center;margin-top:8px;
+      font-size:12px;font-weight:700;color:var(--ink)
+    }
+    .map-caption small{font-size:10.5px;color:var(--muted);font-weight:500}
+    .map-daystrip{
+      display:flex;gap:8px;overflow:auto;margin-bottom:14px;padding:4px 0;scrollbar-width:none
+    }
+    .mapday{
+      flex:none;border:1px solid var(--line);background:var(--white);border-radius:11px;
+      padding:8px 12px;font-size:11px;font-weight:750;color:var(--ink);white-space:nowrap
+    }
+    .mapday.active{background:var(--green);color:#fff;border-color:var(--green)}
+    .map-stops{display:flex;flex-direction:column;gap:10px}
+    .map-stop{
+      display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px
+    }
+    .map-stop:last-child{border:0}
+    .map-stop .iconbox{flex:none;width:26px;height:26px;border-radius:8px;background:var(--mint);color:var(--green);font-weight:800;font-size:12px;display:grid;place-items:center}
+    .map-stop b{font-size:13px;font-weight:750}
+    .map-stop small{color:var(--muted);font-size:10.5px}
+    .notice{
+      background:var(--sand);border-radius:16px;padding:14px 16px;font-size:11px;line-height:1.55;
+      color:#756546;margin:14px 0
+    }
+
+    /* ===== GUIDE ===== */
+    .guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .guide-card{
+      padding:16px;border-radius:18px;background:var(--white);border:1px solid var(--line);
+      box-shadow:var(--shadow-sm);min-height:128px;display:flex;flex-direction:column;gap:9px
+    }
+    .guide-card .iconbox{width:36px;height:36px;border-radius:11px;background:var(--mint);color:var(--green);display:grid;place-items:center;font-size:17px;flex:none}
+    .guide-card b{font-size:13.5px;font-weight:800}
+    .guide-card p{font-size:11.5px;color:var(--muted);margin:0;line-height:1.5}
+    .phrase{
+      display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px
+    }
+    .phrase:last-child{border:0}
+    .phrase b{font-weight:800}
+    .phrase span{color:var(--muted)}
+    .checkrow{
+      display:flex;gap:11px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px
+    }
+    .checkrow:last-child{border:0}
+    .checkrow input{accent-color:var(--green);width:18px;height:18px;flex:none}
+    .notearea{
+      width:100%;border:1px solid var(--line);border-radius:16px;resize:vertical;
+      min-height:110px;padding:14px;font-size:13px;color:var(--ink);outline-color:#94b5a1;background:var(--white)
+    }
+    .empty{text-align:center;padding:26px 12px;color:var(--muted);font-size:12px}
+
+    /* ===== TEXT BUTTONS ===== */
+    .text-btn{
+      border:0;background:transparent;color:var(--green2);
+      font-size:12px;font-weight:800;padding:6px 0;text-align:left
+    }
+
+    /* ===== NAVIGATION ===== */
+    .nav{
+      position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);
+      width:min(520px,100%);padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+      display:grid;grid-template-columns:repeat(4,1fr);
+      background:rgba(255,255,255,.94);border-top:1px solid var(--line);
+      backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)
+    }
+    .navbtn{
+      border:0;background:none;display:flex;flex-direction:column;align-items:center;
+      gap:5px;color:#93a299;font-size:10.5px;font-weight:800;padding:6px 4px;
+      min-height:44px
+    }
+    .navbtn svg{width:22px;height:22px;display:block}
+    .navbtn.active{color:var(--green)}
+
+    /* ===== MODAL ===== */
+    .modal-back{
+      position:fixed;inset:0;background:#14251cb5;z-index:40;
+      display:none;align-items:flex-end;justify-content:center
+    }
+    .modal-back.show{display:flex}
+    .modal{
+      background:var(--white);border-radius:26px 26px 0 0;
+      width:min(520px,100%);padding:22px 20px calc(26px + env(safe-area-inset-bottom));
+      max-height:90dvh;overflow:auto
+    }
+    .modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .modalhead h2{font-size:18px;font-weight:800;margin:0}
+    .close{
+      border:0;border-radius:50%;background:#f1f3ef;width:36px;height:36px;
+      font-size:20px;display:grid;place-items:center;line-height:1
+    }
+    .field{display:grid;gap:7px;margin:14px 0}
+    .field label{font-size:11px;font-weight:800;color:#53645b}
+    .field input,.field select,.field textarea{
+      width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;
+      background:var(--white);font-size:13px;color:var(--ink);outline-color:#94b5a1
+    }
+    .primary{
+      width:100%;border:0;border-radius:16px;background:var(--green);color:#fff;
+      padding:15px;font-weight:800;font-size:14px;margin-top:8px;box-shadow:var(--shadow-sm)
+    }
+
+    /* ===== TOAST ===== */
+    .toast{
+      position:fixed;z-index:50;bottom:100px;left:50%;transform:translateX(-50%);
+      background:#203b31;color:#fff;padding:11px 18px;border-radius:999px;
+      font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:var(--shadow)
+    }
+    .toast.show{opacity:1}
+
+    /* ===== UTILS ===== */
+    .smallcaps{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:800;color:var(--muted)}
+    .hidden{display:none !important}
+    @media(min-width:700px){
+      .app{border-radius:30px;overflow:hidden;box-shadow:0 24px 80px #1b392326;min-height:calc(100dvh - 44px)}
+      .nav{bottom:22px;border-radius:0 0 30px 30px}
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="brandmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3z"/></svg></span>
+      via.
+    </div>
+    <button class="trip-switch" onclick="setTab('today')">🇮🇹 &nbsp; Italie · 28.12 — 02.01 ⌄</button>
+  </header>
+
+  <main class="main">
+    <!-- ================= TAB 1 : AUJOURD'HUI ================= -->
+    <section class="view active" id="view-today">
+      <div class="section">
+        <div class="eyebrow" id="tripEyebrow"></div>
+        <h1 id="tripHero">Road trip en Italie</h1>
+        <p class="sub" id="tripSubtitle">28 décembre 2026 — 2 janvier 2027</p>
+      </div>
+
+      <div class="hero">
+        <img id="heroImg" src="" alt="">
+        <button class="weather-fab" id="weatherButton" onclick="refreshWeather()" aria-label="Actualiser la météo">
+          🌤️ <span id="weatherTemp">--°</span>
+        </button>
+        <div class="hero-content">
+          <strong id="heroCity">Road trip en Italie</strong>
+          <span id="heroLandmark">Lieu emblématique</span>
+        </div>
+      </div>
+
+      <div class="section-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <h2>Votre voyage</h2>
+        <span class="smallcaps" id="dayCount"></span>
+      </div>
+      <div class="daytabs" id="dayTabsToday"></div>
+
+      <div class="section">
+        <h2>Étape du jour</h2>
+        <div id="todayPlan"></div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2>Logement ce soir</h2>
+          <button class="text-btn" onclick="setTab('tickets')">Toutes les réservations →</button>
+        </div>
+        <div id="todayStay"></div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2>La voiture</h2>
+          <span class="smallcaps" id="parkingStatus"></span>
+        </div>
+        <div class="card parking">
+          <div class="iconbox">🚗</div>
+          <div class="parking-copy">
+            <small>REPÈRE DE STATIONNEMENT</small>
+            <b id="parkingLabel">Aucun emplacement enregistré</b>
+          </div>
+          <button class="pillbtn outline" onclick="markParking()">Marquer l'emplacement</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Météo locale heure par heure</h2>
+        <span class="smallcaps">Open-Meteo · selon votre position</span>
+        <div class="weather-row card" id="weatherHours">
+          <div class="empty" style="width:100%">Touchez la météo en haut pour activer la géolocalisation et charger les prévisions.</div>
+        </div>
+        <p class="sub" id="weatherStatus" style="font-size:10.5px;margin:8px 0 0">La météo est liée à votre position GPS lorsque vous l'actualisez.</p>
+      </div>
+
+      <div class="twocol">
+        <button class="quick-card" onclick="openModal('expense')">
+          <div class="iconbox">€</div>
+          <strong>Ajouter une dépense</strong>
+          <span>Budget : <b id="budgetTotal">0 €</b></span>
+        </button>
+        <button class="quick-card" onclick="setTab('tickets')">
+          <div class="iconbox">▣</div>
+          <strong>Mes billets</strong>
+          <span>QR codes & documents</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2 : BILLETS ================= -->
+    <section class="view" id="view-tickets">
+      <div class="section">
+        <div class="eyebrow">TOUT À PORTÉE DE MAIN</div>
+        <h1>Vos essentiels.</h1>
+        <p class="sub">Disponibles même sans réseau, sur cet appareil.</p>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2>Billets & QR codes</h2>
+          <button class="text-btn" onclick="openModal('ticket')">＋ Ajouter</button>
+        </div>
+        <div id="digitalTickets"></div>
+      </div>
+
+      <div class="section">
+        <h2>Documents personnels</h2>
+        <div id="ticketList"></div>
+      </div>
+
+      <div class="section">
+        <h2>Vos hébergements</h2>
+        <div id="stayTickets"></div>
+      </div>
+
+      <div class="notice">
+        🔒 Vos fichiers restent dans le stockage de ce navigateur, jamais envoyés au site. Pour des papiers d’identité, protégez votre iPhone et évitez les appareils partagés. Faites une sauvegarde régulière.
+      </div>
+
+      <button class="primary" style="margin-top:4px" onclick="openModal('ticket')">+ Ajouter un billet ou un document</button>
+      <p class="sub" style="font-size:10px;text-align:center;margin-top:10px">Photos et PDF — enregistrés hors ligne sur cet appareil.</p>
+    </section>
+
+    <!-- ================= TAB 3 : CARTE ================= -->
+    <section class="view" id="view-map">
+      <div class="section">
+        <div class="eyebrow">ROAD TRIP · 6 JOURS</div>
+        <h1>Votre itinéraire.</h1>
+        <p class="sub" id="mapSubtitle"></p>
+      </div>
+
+      <div class="section">
+        <div class="map-daystrip" id="dayTabsMap"></div>
+      </div>
+
+      <div class="section">
+        <div class="mapbox" id="mapInteractiveWrap">
+          <iframe id="googleMapFrame" title="Carte Google Maps centrée sur l'étape du jour" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe>
+        </div>
+        <div class="map-caption">
+          <span id="mapCenterLabel">Étape du jour</span>
+          <small>Google Maps · indicatif</small>
+        </div>
+        <button class="pillbtn" style="margin-top:10px" onclick="locateGoogleMap()">◎ Centrer la carte sur ma position GPS</button>
+      </div>
+
+      <div class="section">
+        <div class="card" style="margin-bottom:12px">
+          <div class="smallcaps">TRAJET DU JOUR</div>
+          <div id="mapRoute" style="font-size:18px;font-weight:800;margin-top:8px;line-height:1.5"></div>
+          <div id="mapSummary" class="sub" style="margin-top:7px"></div>
+        </div>
+        <button class="primary" style="margin-top:8px" onclick="openRoute()">Ouvrir le trajet dans Plans (Apple)</button>
+      </div>
+
+      <div class="section">
+        <h2>Étapes et adresses</h2>
+        <div class="map-stops" id="mapStops"></div>
+      </div>
+
+      <div class="section">
+        <h2>Hébergement</h2>
+        <div id="mapStay"></div>
+      </div>
+
+      <div class="notice">
+        Google Maps affiche les destinations et itinéraires indicatifs. Vérifiez la circulation et la signalisation ZTL. La géolocalisation requiert votre autorisation et centre la carte sur vos coordonnées.
+      </div>
+    </section>
+
+    <!-- ================= TAB 4 : GUIDE ================= -->
+    <section class="view" id="view-guide">
+      <div class="section">
+        <div class="eyebrow">LES PETITS DÉTAILS QUI AIDENT</div>
+        <h1>Le guide malin.</h1>
+        <p class="sub">Florence & la vie à l’italienne.</p>
+      </div>
+
+      <div class="section">
+        <h2>À savoir</h2>
+        <div class="guide-grid">
+          <div class="guide-card">
+            <div class="iconbox">☕</div>
+            <b>La pausa</b>
+            <p>De nombreux commerces ferment vers 13 h–16 h. Les horaires varient : vérifiez avant de partir.</p>
+          </div>
+          <div class="guide-card">
+            <div class="iconbox">☎</div>
+            <b>Urgences</b>
+            <p>112 · numéro d’urgence européen. En cas d’urgence, appelez les services officiels.</p>
+          </div>
+          <div class="guide-card">
+            <div class="iconbox">🚰</div>
+            <b>Petits réflexes</b>
+            <p>Gardez un peu d’espèces ; demandez « il conto, per favore » pour l’addition.</p>
+          </div>
+          <div class="guide-card">
+            <div class="iconbox">🚗</div>
+            <b>ZTL</b>
+            <p>Centres historiques souvent réglementés. Ne suivez pas le GPS sans vérifier la signalisation.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Parlons italien</h2>
+          <button class="text-btn" onclick="toast('Phrases utiles disponibles hors ligne')">À retenir</button>
+        </div>
+        <div class="card">
+          <div class="phrase"><b>Buongiorno</b><span>Bonjour</span></div>
+          <div class="phrase"><b>Per favore</b><span>S’il vous plaît</span></div>
+          <div class="phrase"><b>Il conto, per favore</b><span>L’addition, s’il vous plaît</span></div>
+          <div class="phrase"><b>Dov’è la stazione?</b><span>Où est la gare ?</span></div>
+          <div class="phrase"><b>Non capisco</b><span>Je ne comprends pas</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Traduire en direct</h2>
+          <span class="smallcaps">Italien → français</span>
+        </div>
+        <div class="card translate-box">
+          <div class="field">
+            <label>Votre texte en italien</label>
+            <textarea id="translateInput" placeholder="Scrivi o incolla una frase in italiano…"></textarea>
+          </div>
+          <button class="primary" id="translateButton" onclick="translateItalian()">Traduire en français</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <h3 style="margin:0;font-size:13px">Traduction</h3>
+            <button class="outline-btn" onclick="copyText($('#translateOutput').textContent)">Copier</button>
+          </div>
+          <div id="translateOutput" class="sub" style="white-space:pre-wrap;line-height:1.5;font-size:14px;margin-top:10px">La traduction apparaîtra ici.</div>
+          <small class="sub" style="font-size:10px;display:block;margin-top:8px">Service MyMemory gratuit ; le texte saisi est transmis à leur API.</small>
+        </div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Photo → Texte traduit</h2>
+          <span class="smallcaps">OCR + traduction</span>
+        </div>
+        <div class="card">
+          <p class="sub" style="font-size:12px;line-height:1.5;margin-bottom:12px">Photographiez un menu, un panneau ou un document. Le texte italien est reconnu sur cet appareil, puis traduit.</p>
+          <input id="ocrPhoto" type="file" accept="image/*" capture="environment" onchange="photoToTranslatedText(event)">
+          <div id="ocrStatus" class="sub" style="font-size:11px;margin-top:10px"></div>
+          <div id="ocrOriginal" style="font-size:12px;white-space:pre-wrap;margin-top:10px;color:var(--muted)"></div>
+          <div id="ocrTranslation" style="font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:9px"></div>
+          <button class="outline-btn" id="ocrCopy" style="display:none;margin-top:10px" onclick="copyText($('#ocrTranslation').textContent)">Copier la traduction</button>
+          <small class="sub" style="display:block;font-size:10px;margin-top:12px">L’OCR utilise Tesseract.js chargé en ligne ; la première utilisation nécessite Internet.</small>
+        </div>
+      </div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Ma checklist</h2>
+          <button class="text-btn" onclick="addChecklist()">＋ Ajouter</button>
+        </div>
+        <div class="card" id="checklist"></div>
+        <p class="sub" style="font-size:10px;margin:8px 0 0">Liste locale à cet appareil.</p>
+      </div>
+
+      <div class="section">
+        <div class="eyebrow" style="margin-bottom:8px">Carnet de voyage</div>
+        <textarea class="notearea" id="notes" placeholder="Un souvenir, une adresse, une bonne glace…" oninput="saveNotes()"></textarea>
+      </div>
+
+      <div class="section">
+        <h2>Wishlist</h2>
+        <div class="map-list">
+          <div class="iconbox">📍</div>
+          <div><b>Asti · Bologne · Florence</b><small>Ajoutez vos adresses favorites dans vos notes de voyage.</small></div>
+        </div>
+        <div class="map-list">
+          <div class="iconbox">📍</div>
+          <div><b>Pise · Lucques · Gênes</b><small>Étapes prévues le 1er janvier · vérifiez les horaires d’ouverture.</small></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav" aria-label="Navigation principale">
+    <button class="navbtn active" data-tab="today" onclick="setTab('today')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5l9-7.5 9 7.5v5.5h-6v-6h-6v6H3v-5.5h6z"/></svg><span>Aujourd’hui</span></button>
+    <button class="navbtn" data-tab="tickets" onclick="setTab('tickets')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><span>Billets</span></button>
+    <button class="navbtn" data-tab="map" onclick="setTab('map')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg><span>Carte</span></button>
+    <button class="navbtn" data-tab="guide" onclick="setTab('guide')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22zM4 5.5V22"/><path d="M8 7h8M8 11h7"/></svg><span>Guide</span></button>
+  </nav>
+</div>
+
+<!-- Modal -->
+<div class="modal-back" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modalhead"><h2 id="modalTitle">Ajouter</h2><button class="close" onclick="closeModal()">×</button></div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== HELPERS ===== */
+const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2400); }
+function setTab(t){
+  $$('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + t));
+  $$('.navbtn').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function esc(s){ return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function copyText(t){ navigator.clipboard?.writeText(t || '').then(() => toast('Copié')).catch(() => toast('Copie indisponible')); }
+
+/* ===== EXPENSES ===== */
+let expenses = JSON.parse(localStorage.getItem('via-expenses') || '[]');
+function renderBudget(){
+  const total = expenses.reduce((a, x) => a + Number(x.amount || 0), 0);
+  $('#budgetTotal').textContent = total.toLocaleString('fr-FR') + ' €';
+}
+function openModal(type){
+  const m = $('#modal'), c = $('#modalContent');
+  m.classList.add('show');
+  if (type === 'expense'){
+    $('#modalTitle').textContent = 'Une dépense, vite notée';
+    c.innerHTML = '<form id="expenseForm">' +
+      '<div class="field"><label>Montant (€)</label><input name="amount" type="number" step="0.01" min="0" placeholder="18,50" required></div>' +
+      '<div class="field"><label>Pour quoi ?</label><input name="label" placeholder="Déjeuner, musée…" required></div>' +
+      '<div class="field"><label>Catégorie</label><select name="category"><option>Repas</option><option>Transport</option><option>Visite</option><option>Hébergement</option><option>Autre</option></select></div>' +
+      '<button class="primary" type="submit">Enregistrer la dépense</button>' +
+      '</form>';
+    $('#expenseForm').onsubmit = e => {
+      e.preventDefault();
+      const d = new FormData(e.target);
+      expenses.push({ amount: d.get('amount'), label: d.get('label'), category: d.get('category') });
+      localStorage.setItem('via-expenses', JSON.stringify(expenses));
+      renderBudget();
+      closeModal();
+      toast('Dépense enregistrée sur cet appareil');
+    };
+  } else {
+    $('#modalTitle').textContent = 'Ajouter un billet';
+    c.innerHTML = '<form id="ticketForm">' +
+      '<div class="field"><label>Nom du billet ou document</label><input name="name" placeholder="Musée, hôtel, billet de train…" required></div>' +
+      '<div class="field"><label>Type</label><select name="kind"><option>Billet / QR code</option><option>Réservation</option><option>Code d’accès</option><option>Document</option><option>Autre</option></select></div>' +
+      '<div class="field"><label>Photo ou PDF</label><input name="file" type="file" accept="image/*,.pdf" capture="environment"></div>' +
+      '<p class="sub" style="font-size:10px">Le document est stocké localement dans ce navigateur, pour consultation hors ligne.</p>' +
+      '<button class="primary" type="submit">Enregistrer sur cet appareil</button>' +
+      '</form>';
+    $('#ticketForm').onsubmit = async e => {
+      e.preventDefault();
+      const d = new FormData(e.target), f = d.get('file');
+      try {
+        await addTicket({ name: d.get('name'), kind: d.get('kind'), file: f && f.size ? f : null, created: Date.now() });
+        closeModal();
+        renderTickets();
+        renderStayTickets();
+        toast('Enregistré hors ligne sur cet appareil');
+      } catch (err) {
+        toast('Stockage plein ou indisponible. Essayez un fichier plus léger.');
+      }
+    };
+  }
+}
+function closeModal(){ $('#modal').classList.remove('show'); }
+
+/* ===== INDEXEDDB TICKETS ===== */
+function dbOpen(){ return new Promise((res, rej) => { const r = indexedDB.open('via-travel-v1', 1); r.onupgradeneeded = () => r.result.createObjectStore('tickets', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function addTicket(x){ const db = await dbOpen(); return new Promise((res, rej) => { const tx = db.transaction('tickets', 'readwrite'); tx.objectStore('tickets').add(x); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function getTickets(){ const db = await dbOpen(); return new Promise((res, rej) => { const r = db.transaction('tickets').objectStore('tickets').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function deleteTicket(id){ const db = await dbOpen(); return new Promise(res => { const tx = db.transaction('tickets', 'readwrite'); tx.objectStore('tickets').delete(Number(id)); tx.oncomplete = () => res(); }); }
+async function renderTickets(){
+  const list = $('#ticketList');
+  try {
+    const arr = await getTickets();
+    list.innerHTML = arr.length ? arr.map(t => `
+      <div class="ticket-list-item">
+        <div class="iconbox">▣</div>
+        <div class="ticket-list-body"><b>${esc(t.name)}</b><small>${esc(t.kind)} · enregistré hors ligne</small></div>
+        <div style="display:flex;gap:6px">
+          <button class="outline-btn" onclick="openTicket(${t.id})">Ouvrir</button>
+          <button class="outline-btn" onclick="removeTicket(${t.id})">×</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Aucun document personnel enregistré.</div>';
+  } catch (e) { list.innerHTML = '<div class="empty">Le stockage hors ligne n’est pas disponible dans ce navigateur.</div>'; }
+}
+async function openTicket(id){
+  const t = (await getTickets()).find(x => x.id === id);
+  if (!t) return;
+  if (!t.file) { toast('Aucun fichier joint à ce document.'); return; }
+  const url = URL.createObjectURL(t.file);
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function removeTicket(id){ await deleteTicket(id); renderTickets(); toast('Document supprimé'); }
+
+/* ===== QR CODE GENERATION ===== */
+async function makeQrDataUrl(text, size = 220){
+  try {
+    const canvas = document.createElement('canvas');
+    await QRCode.toCanvas(canvas, text || '', { width: size, margin: 2, color: { dark: '#174a3b', light: '#fff' } });
+    return canvas.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
+
+/* ===== TRIP DATA ===== */
+const TRIP_DAYS = [
+  { date: '2026-12-28', label: 'Lun. 28 déc.', from: 'Rumilly', to: 'Asti', stops: ['Rumilly', 'Asti'], plan: [['Départ de Rumilly', 'Trajet vers Asti'], ['Arrivée à Asti', 'Installation au logement']], stay: [1] },
+  { date: '2026-12-29', label: 'Mar. 29 déc.', from: 'Asti', to: 'Bologne', stops: ['Asti', 'Bologne'], plan: [['Départ d’Asti', 'Trajet vers Bologne'], ['Arrivée à Bologne', 'Installation au logement']], stay: [2] },
+  { date: '2026-12-30', label: 'Mer. 30 déc.', from: 'Bologne', to: 'Florence', stops: ['Bologne', 'Florence'], plan: [['Départ de Bologne', 'Trajet vers Florence'], ['Arrivée à Florence', 'Installation au logement']], stay: [3] },
+  { date: '2026-12-31', label: 'Jeu. 31 déc.', from: 'Florence', to: 'Florence', stops: ['Florence'], plan: [['Journée complète à Florence', 'Visites et temps libre'], ['Réveillon du Nouvel An', 'Soirée à Florence']], stay: [4] },
+  { date: '2027-01-01', label: 'Ven. 1 janv.', from: 'Florence', to: 'Gênes', stops: ['Florence', 'Pise', 'Lucques', 'Gênes'], plan: [['Départ de Florence', 'Trajet vers Pise'], ['Pise', 'Étape de la journée'], ['Lucques', 'Étape de la journée'], ['Arrivée à Gênes', 'Installation au logement']], stay: [5] },
+  { date: '2027-01-02', label: 'Sam. 2 janv.', from: 'Gênes', to: 'Meylan', stops: ['Gênes', 'Meylan'], plan: [['Départ de Gênes', 'Trajet retour vers Meylan']], stay: [] }
+];
+const STAYS = {
+  1: { name: 'B&B Villa Rosazza', address: 'Via Frascarolo, 40, 15046 San Salvatore Monferrato AL, Italie', url: 'https://sites.google.com/view/bbvillarosazza?pli=1&authuser=0', night: 'Nuit du 28 au 29 décembre' },
+  2: { name: 'Villa Primodì', address: 'Via Clemente Primodì, 16, Bologna, Emilia-Romagna 40138, Italie', url: 'https://fr.airbnb.ch/rooms/1601541235413588539?source_impression_id=p3_1797719852_P3HRzLk7_fn9g5lP', night: 'Nuit du 29 au 30 décembre' },
+  3: { name: 'BOB W Santa Croce Florence', address: 'Lungarno della Zecca Vecchia, 26, 50122 Firenze FI, Italie', url: 'https://www.booking.com/hotel/it/bob-w-santa-croce-florence.fr.html', night: 'Nuit du 30 au 31 décembre' },
+  4: { name: 'BOB W Santa Croce Florence', address: 'Lungarno della Zecca Vecchia, 26, 50122 Firenze FI, Italie', url: 'https://www.booking.com/hotel/it/bob-w-santa-croce-florence.fr.html', night: 'Nuit du 31 décembre au 1er janvier' },
+  5: { name: 'Hébergement à Gênes à définir', address: 'Adresse à confirmer', url: '', night: 'Nuit du 1er au 2 janvier' }
+};
+const HERO_PHOTOS = {
+  'Asti': 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=1200&q=85',
+  'Bologne': 'https://images.unsplash.com/photo-1560969184-10fe8719e047?auto=format&fit=crop&w=1200&q=85',
+  'Florence': 'https://images.unsplash.com/photo-1543429257-1e2c6c1d5b35?auto=format&fit=crop&w=1200&q=85',
+  'Pise': 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=1200&q=85',
+  'Lucques': 'https://images.unsplash.com/photo-1525874684015-58379d421a52?auto=format&fit=crop&w=1200&q=85',
+  'Gênes': 'https://images.unsplash.com/photo-1560179406-1c6c60e0dc76?auto=format&fit=crop&w=1200&q=85',
+  'Meylan': 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1200&q=85'
+};
+const HERO_LANDMARKS = {
+  'Asti': 'Cathédrale Santa Maria Assunta',
+  'Bologne': 'Deux Tours · Asinelli et Garisenda',
+  'Florence': 'Duomo · Santa Maria del Fiore',
+  'Pise': 'Tour penchée',
+  'Lucques': 'Remparts Renaissance',
+  'Gênes': 'Lanterna et Porto Antico',
+  'Meylan': 'Retour dans les Alpes'
+};
+
+/* ===== DIGITAL TICKETS (museum passes) ===== */
+const DIGITAL_TICKETS = [
+  {
+    title: 'Brunelleschi Pass · Duomo de Florence',
+    pdf: './brunelleschi-pass-gustave.pdf',
+    date: '30 déc. 2026 · montée du Dôme à 18:00',
+    validity: 'Valable du 30 déc. 2026 au 1 janv. 2027 · 3 jours',
+    note: 'Montée de 463 marches sans ascenseur. Présenter une pièce d’identité. Entrée Dôme : Porta della Mandorla.',
+    persons: [
+      { name: 'Gustave ROBERT', ref: '12-2421-63-300798081', booking: '87-15NZ1R4T', code: '502637903899882588079356', pdf: './brunelleschi-pass-gustave.pdf' },
+      { name: 'Chloé PERIER-MUZET', ref: '12-2421-63-300798080', booking: '87-6654WJ3', code: '502637903899882588087333', pdf: './brunelleschi-pass-chloe.pdf' }
+    ]
+  },
+  {
+    title: 'Cappelle Medicee · Firenze',
+    pdf: './cappelle-medicee.pdf',
+    date: '31 déc. 2026 · créneau 10:00–10:15',
+    validity: 'Billets numériques · un billet nominatif par personne',
+    note: 'Arriver pour le créneau réservé. Adresse : Piazza di Madonna degli Aldobrandini 6, Firenze.',
+    persons: [
+      { name: 'Gustave ROBERT', ref: 'Commande 24582426 · client 4712362', booking: '', code: '', pdf: './cappelle-medicee.pdf' },
+      { name: 'Chloé PERIER-MUZET', ref: 'Commande 24582426 · client 4712362', booking: '', code: '', pdf: './cappelle-medicee.pdf' }
+    ]
+  }
+];
+
+/* ===== TRIP INDEX ===== */
+function getTripIndex(){
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  let i = TRIP_DAYS.findIndex(x => x.date === today);
+  if (i >= 0) return i;
+  if (today < TRIP_DAYS[0].date) return 0;
+  return TRIP_DAYS.length - 1;
+}
+let tripIndex = getTripIndex();
+function prettyTripDate(iso){ return new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')); }
+function escTrip(x){ return esc(String(x)); }
+
+/* ===== RENDER DAY BUTTONS ===== */
+function dayButtons(containerId){
+  const html = TRIP_DAYS.map((d, i) => `<button class="daytab ${i === tripIndex ? 'active' : ''}" onclick="selectTripDay(${i})">${d.label}</button>`).join('');
+  $(containerId).innerHTML = html;
+}
+
+/* ===== STAY HTML ===== */
+function stayHtml(i){
+  const h = STAYS[i];
+  if (!h) return '';
+  return `
+    <div class="stay-card">
+      <div class="iconbox">⌂</div>
+      <div class="stay-text">
+        <b>${escTrip(h.name)}</b>
+        <small>${escTrip(h.night)}<br>${escTrip(h.address)}</small>
+        ${h.url ? `<a class="stay-link" href="${h.url}" target="_blank" rel="noopener">Ouvrir la réservation ↗</a>` : '<small style="color:#a0693e">À réserver / confirmer</small>'}
+      </div>
+      ${h.url ? `<button class="pillbtn outline stay-gps" onclick="directions('${escTrip(h.address)}')">GPS ↗</button>` : ''}
+    </div>`;
+}
+
+/* ===== RENDER TRIP DAY (Today tab) ===== */
+function renderTripDay(){
+  const d = TRIP_DAYS[tripIndex];
+  const n = tripIndex + 1;
+  dayButtons('#dayTabsToday');
+
+  // Hero
+  let city = d.date === '2027-01-01' ? 'Pise' : (d.to === 'Meylan' ? 'Gênes' : d.to);
+  let heroCity = city === 'Meylan' ? 'Gênes' : city;
+  const heroPhoto = HERO_PHOTOS[heroCity] || HERO_PHOTOS['Florence'];
+  $('#heroImg').src = heroPhoto;
+  $('#heroImg').alt = heroCity;
+  $('#tripHero').textContent = heroCity;
+  $('#heroLandmark').textContent = 'Lieu emblématique · ' + (HERO_LANDMARKS[heroCity] || '');
+  $('#tripEyebrow').textContent = `${d.label.toUpperCase()} · JOUR ${n} / 6`;
+  $('#tripSubtitle').textContent = `${prettyTripDate(d.date)} · ${d.from === d.to ? d.from : d.from + ' → ' + d.to}`;
+  $('#dayCount').textContent = `JOUR ${n} / 6`;
+
+  // Plan
+  $('#todayPlan').innerHTML = d.plan.map((x, i) => `
+    <div class="trip-stop">
+      <div class="stop-n">${i + 1}</div>
+      <div><b>${escTrip(x[0])}</b><small>${escTrip(x[1])}</small></div>
+    </div>`).join('');
+
+  // Stay
+  $('#todayStay').innerHTML = d.stay.length ? d.stay.map((x, i) => stayHtml(x) + (i < d.stay.length - 1 ? '<div style="height:10px"></div>' : '')).join('') : '<div class="empty">Retour à Meylan · aucune nuit prévue ce soir.</div>';
+
+  // Map tab sync
+  $('#mapSubtitle').textContent = `Jour ${n} · ${prettyTripDate(d.date)}`;
+  dayButtons('#dayTabsMap');
+  $('#mapRoute').textContent = d.stops.join('  →  ') || 'Aucun trajet';
+  $('#mapSummary').textContent = d.plan.map(x => x[0]).join(' · ');
+  $('#mapStops').innerHTML = d.stops.map((place, i) => `
+    <div class="map-stop">
+      <div class="iconbox">${i + 1}</div>
+      <div><b>${escTrip(place)}</b><small>${i === 0 ? 'Départ' : i === d.stops.length - 1 ? 'Arrivée' : 'Étape intermédiaire'} · ${d.label}</small></div>
+      <button class="outline-btn" onclick="directions('${escTrip(place)}')">GPS ↗</button>
+    </div>`).join('') + (d.stay.length ? d.stay.map(k => `
+    <div class="map-stop">
+      <div class="iconbox">⌂</div>
+      <div><b>${escTrip(STAYS[k].name)}</b><small>${escTrip(STAYS[k].address)}</small></div>
+      <button class="outline-btn" onclick="directions('${escTrip(STAYS[k].address)}')">GPS ↗</button>
+    </div>`).join('') : '');
+  $('#mapStay').innerHTML = d.stay.length ? d.stay.map((x, i) => stayHtml(x) + (i < d.stay.length - 1 ? '<div style="height:10px"></div>' : '')).join('') : '<div class="empty">Pas de nuitée renseignée pour le retour à Meylan.</div>';
+
+  // Center map on destination city
+  refreshGoogleMap();
+}
+function selectTripDay(i){ tripIndex = i; renderTripDay(); }
+
+/* ===== DIGITAL TICKETS RENDER (QR codes generated client-side) ===== */
+async function renderDigitalTickets(){
+  const el = $('#digitalTickets');
+  if (!el) return;
+  const articles = [];
+  for (const t of DIGITAL_TICKETS) {
+    const personsHtml = [];
+    for (const p of t.persons) {
+      const qrText = p.code || p.ref || p.name;
+      const qrDataUrl = await makeQrDataUrl(qrText, 200);
+      const qrImg = qrDataUrl ? `<canvas class="ticket-qr-canvas" width="110" height="110" style="display:block"></canvas>` : '<div class="ticket-qr-empty">QR indisponible</div>';
+      personsHtml.push(`
+        <div class="ticket-person">
+          <div style="flex:none;width:118px;height:118px;background:#fff;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;overflow:hidden;box-shadow:var(--shadow-sm)">
+            ${qrImg}
+          </div>
+          <div style="flex:1;min-width:0">
+            <b>${esc(p.name)}</b>
+            <span>${esc(p.ref)}</span>
+            ${p.booking ? `<div style="font-size:10px;color:var(--muted);margin-top:3px">Réservation ${esc(p.booking)}</div>` : ''}
+          </div>
+          <button class="outline-btn" style="margin-left:8px;white-space:nowrap" onclick="copyText('${esc(qrText)}')">Copier le code</button>
+        </div>
+        <div class="ticket-code">
+          Code à présenter : ${esc(p.code) || 'Présentez le code QR ci-dessus à l’entrée.'}
+          ${p.pdf ? '<br><a href="' + esc(p.pdf) + '" target="_blank" rel="noopener" style="color:var(--green2);font-weight:800">PDF complet ↗</a>' : ''}
+        </div>
+      `);
+    }
+    articles.push(`
+      <article class="ticket-pass">
+        <div class="ticket-pass-head">
+          <div><h3>${esc(t.title)}</h3><small>${esc(t.date)}<br>${esc(t.validity)}</small></div>
+          <span style="font-size:20px">▣</span>
+        </div>
+        <div class="ticket-data">${esc(t.note)}</div>
+        ${personsHtml.join('')}
+      </article>`);
+  }
+  el.innerHTML = articles.join('');
+  // Draw QR canvases after insertion
+  const canvases = el.querySelectorAll('canvas.ticket-qr-canvas');
+  let ci = 0;
+  for (const t of DIGITAL_TICKETS) {
+    for (const p of t.persons) {
+      const cv = canvases[ci++];
+      if (!cv) continue;
+      const qrText = p.code || p.ref || p.name;
+      const dataUrl = await makeQrDataUrl(qrText, 220);
+      if (dataUrl) { const img = new Image(); img.onload = () => cv.getContext('2d').drawImage(img, 0, 0); img.src = dataUrl; }
+    }
+  }
+}
+
+/* ===== STAY TICKETS RENDER ===== */
+function renderStayTickets(){
+  const el = $('#stayTickets');
+  if (!el) return;
+  el.innerHTML = Object.entries(STAYS).map(([i, h]) => `
+    <div class="ticket-list-item">
+      <div class="iconbox">⌂</div>
+      <div class="ticket-list-body"><b>${escTrip(h.name)}</b><small>${escTrip(h.night)} · ${escTrip(h.address)}</small></div>
+      ${h.url ? `<a class="outline-btn" style="text-decoration:none" href="${h.url}" target="_blank" rel="noopener">Réservation ↗</a>` : '<span class="smallcaps">À définir</span>'}
+    </div>`).join('');
+}
+
+/* ===== WEATHER (Open-Meteo + geolocation) ===== */
+function weatherIcon(code){
+  const c = Number(code);
+  if (c === 0) return '☀️';
+  if (c === 1 || c === 2) return '🌤️';
+  if (c === 3) return '☁️';
+  if ([45, 48].includes(c)) return '🌫️';
+  if ([51, 53, 55, 56, 57].includes(c)) return '🌦️';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return '🌧️';
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return '🌨️';
+  if ([95, 96, 99].includes(c)) return '⛈️';
+  return '🌡️';
+}
+function weatherTimeLabel(iso){
+  if (iso === 'Maint.') return 'Maint.';
+  try { return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: weatherTimezone || undefined }).format(new Date(iso)); } catch { return String(iso || '').slice(11, 16); }
+}
+let weatherTimezone = '';
+function showWeather(data, savedAt){
+  const now = data.current || {};
+  const temp = typeof now.temperature_2m === 'number' ? now.temperature_2m : null;
+  if (temp !== null) $('#weatherTemp').textContent = Math.round(temp) + '°';
+  $('#weatherButton').firstChild.textContent = weatherIcon(now.weather_code) + '  ';
+  weatherTimezone = data.timezone || '';
+  const hourly = data.hourly || {}, times = hourly.time || [], temps = hourly.temperature_2m || [], codes = hourly.weather_code || [];
+  let start = 0;
+  if (now.time && times.length) { let found = times.findIndex(t => t >= now.time); if (found >= 0) start = found; }
+  const hours = $('#weatherHours');
+  if (times.length && temps.length) {
+    hours.innerHTML = times.slice(start, start + 6).map((time, j) => {
+      const i = start + j, t = temps[i];
+      return `<div class="hour"><small>${weatherTimeLabel(time, j)}</small><span>${weatherIcon(codes[i])}</span><b>${typeof t === 'number' ? Math.round(t) + '°' : '—'}</b></div>`;
+    }).join('');
+  } else { hours.innerHTML = '<div class="empty" style="width:100%">Prévisions horaires indisponibles.</div>'; }
+  $('#weatherStatus').textContent = savedAt ? 'Open-Meteo · actualisé ' + new Date(savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · touchez la météo pour actualiser.' : 'Prévisions Open-Meteo selon votre position · actualisation à la demande.';
+}
+async function loadWeatherForCoords(lat, lon){
+  const u = new URL('https://api.open-meteo.com/v1/forecast');
+  u.searchParams.set('latitude', lat); u.searchParams.set('longitude', lon);
+  u.searchParams.set('current', 'temperature_2m,weather_code');
+  u.searchParams.set('hourly', 'temperature_2m,weather_code');
+  u.searchParams.set('forecast_days', '2'); u.searchParams.set('timezone', 'auto');
+  u.searchParams.set('temperature_unit', 'celsius');
+  const r = await fetch(u.toString());
+  if (!r.ok) throw new Error('Open-Meteo est indisponible (' + r.status + ').');
+  const data = await r.json();
+  if (data.error) throw new Error(data.reason || 'Impossible de charger la météo.');
+  const record = { data, lat, lon, savedAt: Date.now() };
+  localStorage.setItem('via-weather-cache', JSON.stringify(record));
+  showWeather(data, record.savedAt);
+}
+function refreshWeather(){
+  if (!navigator.geolocation) { toast('La géolocalisation n’est pas disponible dans ce navigateur'); return; }
+  $('#weatherStatus').textContent = 'Autorisez l’accès à votre position pour charger les prévisions Open-Meteo.';
+  navigator.geolocation.getCurrentPosition(async p => {
+    try { await loadWeatherForCoords(p.coords.latitude, p.coords.longitude); toast('Météo locale actualisée'); }
+    catch (e) { $('#weatherStatus').textContent = e.message; toast(e.message); }
+  }, e => {
+    const msg = e.code === 1 ? 'Accès à la position refusé. Autorisez-le dans les réglages Safari.' : 'Position indisponible. Vérifiez les réglages de localisation.';
+    $('#weatherStatus').textContent = msg; toast(msg);
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+}
+try {
+  const cached = JSON.parse(localStorage.getItem('via-weather-cache') || 'null');
+  if (cached && cached.data) showWeather(cached.data, cached.savedAt);
+} catch {}
+
+/* ===== PARKING (geolocation) ===== */
+function markParking(){
+  if (!navigator.geolocation) { savePark('Florence · repère manuel'); return; }
+  toast('Demande de localisation…');
+  navigator.geolocation.getCurrentPosition(p => {
+    const label = `Repère enregistré · ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`;
+    savePark(label);
+    toast('Voiture repérée sur cet appareil');
+  }, () => {
+    const label = prompt('Où avez-vous garé la voiture ?', 'Parking Villa Costanza');
+    if (label) savePark(label);
+  }, { enableHighAccuracy: true, timeout: 7000 });
+}
+function savePark(s){
+  localStorage.setItem('via-parking', s);
+  $('#parkingLabel').textContent = s;
+  $('#parkingStatus').textContent = s === 'Aucun emplacement enregistré' ? '' : 'Repère enregistré';
+}
+
+/* ===== GOOGLE MAPS (fixed geolocation) ===== */
+// Centers the embed on the destination city (or user coords when GPS is used)
+function mapEmbedUrl(stops, lat, lon){
+  const q = (lat != null && lon != null) ? `${lat.toFixed(5)},${lon.toFixed(5)}` : (stops.join(' to ') || 'Florence Italy');
+  return `https://www.google.com/maps/@${q},13z?output=embed`;
+}
+function refreshGoogleMap(){
+  const frame = $('#googleMapFrame');
+  if (!frame) return;
+  const d = TRIP_DAYS[tripIndex];
+  const dest = d.date === '2027-01-01' ? 'Pise' : (d.to === 'Meylan' ? 'Gênes' : d.to);
+  frame.src = mapEmbedUrl(d.stops);
+  $('#mapCenterLabel').textContent = `Carte centrée sur ${dest}`;
+}
+function locateGoogleMap(){
+  if (!navigator.geolocation) { toast('Géolocalisation non disponible'); return; }
+  toast('Centrage sur votre position…');
+  navigator.geolocation.getCurrentPosition(p => {
+    const lat = p.coords.latitude, lon = p.coords.longitude;
+    $('#googleMapFrame').src = mapEmbedUrl(TRIP_DAYS[tripIndex].stops, lat, lon);
+    $('#mapCenterLabel').textContent = `Votre position · ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    toast('Carte centrée sur votre position GPS');
+  }, e => toast(e.code === 1 ? 'Autorisez la géolocalisation dans Safari.' : 'Position indisponible.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+}
+
+/* ===== DIRECTIONS (native Apple Maps on iPhone) ===== */
+function directions(q){ window.open('https://maps.apple.com/?q=' + encodeURIComponent(q), '_blank'); }
+function openRoute(){
+  const d = TRIP_DAYS[tripIndex];
+  if (d.date === '2026-12-31' || d.stops.length < 2) { toast('Aucun itinéraire en voiture prévu ce jour-là.'); return; }
+  const q = d.stops.map(encodeURIComponent);
+  window.open('https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + q[0] + '&destination=' + q[q.length - 1] + '&waypoints=' + q.slice(1, -1).join('|'), '_blank');
+}
+
+/* ===== TRANSLATION (MyMemory) ===== */
+async function translateItalianText(text){
+  const u = new URL('https://api.mymemory.translated.net/get');
+  u.searchParams.set('q', text); u.searchParams.set('langpair', 'it|fr');
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('Service de traduction indisponible.');
+  const j = await r.json();
+  const out = j?.responseData?.translatedText;
+  if (!out || j.responseStatus !== 200) throw new Error(j?.responseDetails || 'Aucune traduction reçue.');
+  return out;
+}
+async function translateItalian(){
+  const input = $('#translateInput').value.trim();
+  if (!input) { toast('Saisissez une phrase italienne'); return; }
+  const b = $('#translateButton');
+  b.disabled = true; b.textContent = 'Traduction…';
+  try { $('#translateOutput').textContent = await translateItalianText(input); }
+  catch (e) { $('#translateOutput').textContent = e.message; }
+  finally { b.disabled = false; b.textContent = 'Traduire en français'; }
+}
+
+/* ===== OCR (Tesseract.js) ===== */
+let ocrWorkerPromise = null;
+async function getOcrWorker(){
+  if (!window.Tesseract) throw new Error('Moteur OCR non chargé. Vérifiez la connexion et rechargez la page.');
+  if (!ocrWorkerPromise) ocrWorkerPromise = Tesseract.createWorker('ita');
+  return ocrWorkerPromise;
+}
+async function photoToTranslatedText(event){
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $('#ocrStatus');
+  status.textContent = 'Lecture de la photo en italien…';
+  $('#ocrOriginal').textContent = ''; $('#ocrTranslation').textContent = ''; $('#ocrCopy').style.display = 'none';
+  try {
+    const worker = await getOcrWorker();
+    const result = await worker.recognize(file);
+    const text = (result.data.text || '').trim();
+    if (!text) throw new Error('Aucun texte lisible détecté. Essayez une photo plus nette et bien éclairée.');
+    $('#ocrOriginal').textContent = 'Texte reconnu :\n' + text;
+    status.textContent = 'Texte reconnu · traduction en cours…';
+    $('#ocrTranslation').textContent = await translateItalianText(text);
+    status.textContent = 'Terminé. L’OCR a été effectué dans le navigateur.';
+    $('#ocrCopy').style.display = 'inline-block';
+  } catch (e) { status.textContent = e.message || 'Impossible de lire cette image.'; }
+  finally { event.target.value = ''; }
+}
+
+/* ===== CHECKLIST ===== */
+const initialChecks = ['Passeports / cartes d’identité', 'Billets téléchargés', 'Réserver le parking relais', 'Crème solaire'];
+function renderChecks(){
+  let a = JSON.parse(localStorage.getItem('via-checks') || 'null');
+  if (!a) a = initialChecks.map(x => ({ text: x, done: false }));
+  $('#checklist').innerHTML = a.map((x, i) => `
+    <label class="checkrow"><input type="checkbox" ${x.done ? 'checked' : ''} onchange="toggleCheck(${i}, this.checked)"><span>${esc(x.text)}</span></label>`).join('');
+}
+function toggleCheck(i, v){
+  let a = JSON.parse(localStorage.getItem('via-checks') || 'null');
+  if (!a) a = initialChecks.map(x => ({ text: x, done: false }));
+  a[i].done = v;
+  localStorage.setItem('via-checks', JSON.stringify(a));
+  renderChecks();
+}
+function addChecklist(){
+  const t = prompt('Ajouter un élément à la checklist');
+  if (!t) return;
+  let a = JSON.parse(localStorage.getItem('via-checks') || 'null');
+  if (!a) a = initialChecks.map(x => ({ text: x, done: false }));
+  a.push({ text: t, done: false });
+  localStorage.setItem('via-checks', JSON.stringify(a));
+  renderChecks();
+}
+
+/* ===== NOTES ===== */
+function saveNotes(){ localStorage.setItem('via-notes', $('#notes').value); }
+
+/* ===== INIT ===== */
+renderTripDay();
+renderDigitalTickets();
+renderStayTickets();
+renderBudget();
+renderChecks();
+renderTickets();
+$('#notes').value = localStorage.getItem('via-notes') || '';
+if (localStorage.getItem('via-parking')) {
+  $('#parkingLabel').textContent = localStorage.getItem('via-parking');
+  $('#parkingStatus').textContent = 'Repère enregistré';
+}
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
