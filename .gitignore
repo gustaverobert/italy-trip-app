@@ -1,0 +1,9 @@
+# Documents sources sensibles : ils restent sur l’appareil, pas sur GitHub Pages.
+*.pdf
+*.jfif
+
+# Fichiers système et configurations locales
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

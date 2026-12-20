@@ -1,5 +1,37 @@
-const CACHE='via-shell-v8';
-const FILES=['./','./index.html','./manifest.webmanifest','./apple-touch-icon.png','./icon-180.png','./icon-192.png','./icon-512.png','./brunelleschi-pass-gustave.pdf','./brunelleschi-pass-chloe.pdf','./cappelle-medicee.pdf'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(cached=>cached||fetch(e.request).then(r=>{if(r.ok){let copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy))}return r}).catch(()=>caches.match('./index.html'))))});
+const CACHE = 'via-shell-v2.0.0';
+const CORE = [
+  './', './index.html', './styles.css', './config.js', './data.js', './app.js', './map.js', './guide.js',
+  './manifest.webmanifest', './data/ztl.geojson', './data/SOURCES.md',
+  './assets/icons/apple-touch-icon.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
+  './assets/images/rumilly.jpg', './assets/images/asti.jpg', './assets/images/bologna.jpg',
+  './assets/images/florence.jpg', './assets/images/pisa.jpg', './assets/images/lucca.jpg',
+  './assets/images/genoa.jpg', './assets/images/meylan.jpg',
+  './assets/tickets/brunelleschi-gustave.png', './assets/tickets/brunelleschi-chloe.png',
+  './assets/tickets/cappelle-gustave.png'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE && (key.startsWith('via-') || key.startsWith('italy-'))).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || request.headers.has('range')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE).then(cache => cache.put('./index.html', response.clone()));
+      return response;
+    }).catch(() => caches.match('./index.html')));
+    return;
+  }
+
+  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
+    if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+    return response;
+  })));
+});
