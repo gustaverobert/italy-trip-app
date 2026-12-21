@@ -6,9 +6,10 @@
 
   function cityList() {
     const cities = [];
-    DATA.days.forEach(day => V.getDayCities(day).forEach(city => { if (!cities.includes(city)) cities.push(city); }));
+    DATA.days.filter(day => !V.enigmes || V.enigmes.isUnlocked(day.date)).forEach(day => V.getDayCities(day).forEach(city => { if (!cities.includes(city)) cities.push(city); }));
     return cities;
   }
+  function noteUnlocked(note) { return !V.enigmes || V.enigmes.isUnlocked(note.dayDate); }
   function infoSection() {
     return `<div class="guide-hero"><p class="eyebrow">LE MOT DU JOUR</p><h2>Buongiorno.</h2><p>Bonjour — de quoi commencer la journée du bon pied.</p></div>
       ${V.translate?.section() || ''}
@@ -31,7 +32,8 @@
   }
   function wishlistSection() {
     const cities = cityList();
-    const filtered = state.wishlist.filter(place => (state.guideCity === 'all' || place.city === state.guideCity) && (state.guideType === 'all' || place.type === state.guideType));
+    if (!cities.length) return `<section class="content-section"><div class="section-heading"><h2>Ma wishlist</h2></div><div class="card empty locked-content">${icon('lock')}<strong>Wishlist masquée</strong>Résolvez une énigme pour découvrir les villes et enregistrer des adresses.</div></section>`;
+    const filtered = state.wishlist.filter(place => cities.includes(place.city) && (state.guideCity === 'all' || place.city === state.guideCity) && (state.guideType === 'all' || place.type === state.guideType));
     return `<section class="content-section"><div class="section-heading"><h2>Ma wishlist</h2><button class="text-button" type="button" data-action="add-wish">＋ Ajouter</button></div>
       <div class="chip-row" aria-label="Filtrer par ville"><button class="chip${state.guideCity === 'all' ? ' active' : ''}" type="button" data-action="guide-filter" data-kind="city" data-value="all">Toutes les villes</button>${cities.map(city => `<button class="chip${state.guideCity === city ? ' active' : ''}" type="button" data-action="guide-filter" data-kind="city" data-value="${esc(city)}">${esc(city)}</button>`).join('')}</div>
       <div class="chip-row" aria-label="Filtrer par type"><button class="chip${state.guideType === 'all' ? ' active' : ''}" type="button" data-action="guide-filter" data-kind="type" data-value="all">Tout</button><button class="chip${state.guideType === 'restaurant' ? ' active' : ''}" type="button" data-action="guide-filter" data-kind="type" data-value="restaurant">Restaurants</button><button class="chip${state.guideType === 'activity' ? ' active' : ''}" type="button" data-action="guide-filter" data-kind="type" data-value="activity">Activités</button></div>
@@ -43,21 +45,24 @@
     return `<section class="content-section"><div class="section-heading"><h2>Checklist à partager</h2><button class="text-button" type="button" data-action="share-checklist">Partager ↗</button></div><div class="card check-list">${state.checks.map(check => `<div class="check-row"><input id="check-${esc(check.id)}" type="checkbox" data-check-id="${esc(check.id)}"${check.done ? ' checked' : ''}><label for="check-${esc(check.id)}">${esc(check.text)}</label><button class="delete-button" type="button" data-action="delete-check" data-id="${esc(check.id)}" aria-label="Supprimer ${esc(check.text)}">${icon('trash')}</button></div>`).join('')}</div><div class="button-row mt-12"><button class="button secondary small" type="button" data-action="add-check">${icon('plus')} Ajouter</button><button class="button ghost small" type="button" data-action="import-checklist">Importer une liste</button></div><p class="form-help"><span id="checkProgress">${done} / ${state.checks.length} terminé${done === 1 ? '' : 's'}</span>. Le partage envoie une copie par iOS ; l’autre personne peut l’importer. Pas de synchronisation en temps réel.</p></section>`;
   }
   function notesSection() {
-    const notes = [...state.notes].sort((a, b) => Number(b.highlight) - Number(a.highlight) || b.createdAt - a.createdAt);
+    const visibleNotes = state.notes.filter(noteUnlocked);
+    const lockedNotes = state.notes.length - visibleNotes.length;
+    const notes = [...visibleNotes].sort((a, b) => Number(b.highlight) - Number(a.highlight) || b.createdAt - a.createdAt);
     return `<section class="content-section"><div class="section-heading"><h2>Carnet & moments forts</h2><span><button class="text-button" type="button" data-action="share-notes">Partager</button> · <button class="text-button" type="button" data-action="add-note">＋ Note</button></span></div>
       ${notes.length ? notes.map(note => {
         const day = DATA.days.find(entry => entry.date === note.dayDate);
         return `<article class="note-card${note.highlight ? ' highlight' : ''}"><div class="note-top"><h3>${esc(note.title)}</h3><div class="note-actions"><button class="delete-button${note.highlight ? ' active' : ''}" type="button" data-action="toggle-note" data-id="${esc(note.id)}" aria-label="${note.highlight ? 'Retirer des moments forts' : 'Ajouter aux moments forts'}">${icon('star')}</button><button class="delete-button" type="button" data-action="delete-note" data-id="${esc(note.id)}" aria-label="Supprimer ${esc(note.title)}">${icon('trash')}</button></div></div><p>${esc(note.text)}</p><div class="note-meta">${esc(day?.label || V.formatDate(note.dayDate))}${note.highlight ? ' · MOMENT FORT' : ''}</div></article>`;
       }).join('') : '<div class="card empty"><strong>Votre carnet est prêt</strong>Notez une adresse, une rencontre ou votre moment préféré du voyage.</div>'}
+      ${lockedNotes ? `<div class="card empty locked-content">${icon('lock')}<strong>${lockedNotes} note${lockedNotes > 1 ? 's' : ''} masquée${lockedNotes > 1 ? 's' : ''}</strong>Résolvez les énigmes correspondantes pour les retrouver.</div>` : ''}
       <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button></section>`;
   }
   function sourcesSection() {
     return `<section class="content-section"><div class="section-heading"><h2>Sources & confidentialité</h2></div><div class="card sources-list">
       <details><summary>Données ZTL et carte</summary><p>Tracés GeoJSON des données ouvertes des villes de Florence, Bologne, Pise, Lucques et Gênes. Asti renvoie vers sa carte municipale. Les fonds et itinéraires utilisent Google Maps. <a href="./data/SOURCES.md" target="_blank" rel="noopener">Voir les sources et licences ↗</a></p></details>
       <details><summary>Photos</summary><p>Photos de villes documentées dans <a href="./data/SOURCES.md" target="_blank" rel="noopener">data/SOURCES.md</a>, avec auteurs et licences. Certaines images ont été recadrées et redimensionnées.</p></details>
-      <details><summary>Données personnelles</summary><p>Stationnement, wishlist, checklist et notes sont stockés dans localStorage. Documents et pièces jointes sont dans IndexedDB. Aucune synchronisation ni aucun chiffrement : protégez votre appareil et exportez vos informations importantes.</p></details>
+      <details><summary>Données personnelles</summary><p>Stationnement, wishlist, checklist, notes, profils des participants et scores des énigmes sont stockés dans localStorage. Documents et pièces jointes sont dans IndexedDB. Aucune synchronisation ni aucun chiffrement : protégez votre appareil et exportez vos informations importantes.</p></details>
       <details><summary>Traduction & appareil photo</summary><p>La photo reste sur l’appareil et Tesseract effectue l’OCR localement après téléchargement de ses données. Le texte saisi ou reconnu est envoyé à MyMemory pour la traduction italien → français. Ces deux services nécessitent Internet.</p></details>
-      <details><summary>À vérifier avant le départ</summary><p>Les horaires non billettés sont flexibles. Les confirmations d’hébergement restent à ajouter. L’adresse de Villa Rosazza à San Salvatore Monferrato est vérifiée. Les incohérences de nom dans les PDF de Chloé sont signalées dans les billets concernés.</p></details>
+      <details><summary>À vérifier avant le départ</summary><p>Les horaires non billettés sont flexibles et les confirmations d’hébergement restent à ajouter. Les informations datées et les éventuelles incohérences de billets apparaissent après résolution de l’énigme correspondante.</p></details>
     </div></section>`;
   }
   function render() {
@@ -66,7 +71,13 @@
 
   function openWishlistForm() {
     const cities = cityList();
+    if (!cities.length) { V.toast('Résolvez d’abord une énigme pour découvrir les villes.'); return; }
     V.openModal('Ajouter à la wishlist', `<form id="wishlistForm"><div class="field"><label for="wishName">Nom du lieu</label><input id="wishName" name="name" maxlength="120" placeholder="Restaurant, musée, point de vue…" required></div><div class="field-row"><div class="field"><label for="wishType">Type</label><select id="wishType" name="type"><option value="restaurant">Restaurant</option><option value="activity">Activité</option></select></div><div class="field"><label for="wishCity">Ville</label><select id="wishCity" name="city">${cities.map(city => `<option>${esc(city)}</option>`).join('')}</select></div></div><div class="field"><label for="wishAddress">Adresse ou lieu connu</label><input id="wishAddress" name="address" maxlength="240" placeholder="Adresse, quartier ou monument"><small>Utilisée pour le lancement GPS et, en ligne, pour une recherche de coordonnées Nominatim.</small></div><div class="field-row"><div class="field"><label for="wishLat">Latitude (facultatif)</label><input id="wishLat" name="lat" type="number" step="any" inputmode="decimal"></div><div class="field"><label for="wishLng">Longitude (facultatif)</label><input id="wishLng" name="lng" type="number" step="any" inputmode="decimal"></div></div><button class="button secondary full" type="button" data-action="fill-current-coords" data-form="wishlistForm">${icon('gps')} Utiliser ma position actuelle</button><div class="field mt-12"><label for="wishNotes">Note (facultatif)</label><textarea id="wishNotes" name="notes" maxlength="500" placeholder="Plat à essayer, horaire, conseil…"></textarea></div><button class="button primary full" type="submit">Enregistrer dans la wishlist</button></form>`);
+  }
+  function openNoteForm() {
+    const days = DATA.days.filter(day => !V.enigmes || V.enigmes.isUnlocked(day.date));
+    if (!days.length) { V.toast('Résolvez d’abord une énigme pour ajouter un souvenir daté.'); return; }
+    V.openModal('Ajouter un souvenir', `<form id="noteForm"><div class="field"><label for="noteTitle">Titre</label><input id="noteTitle" name="title" maxlength="120" placeholder="Une glace inoubliable…" required></div><div class="field"><label for="noteDay">Journée</label><select id="noteDay" name="dayDate">${days.map(day => `<option value="${day.date}"${day.date === V.currentDay().date ? ' selected' : ''}>${esc(day.label)} · ${esc(day.title)}</option>`).join('')}</select></div><div class="field"><label for="noteText">Votre note</label><textarea id="noteText" name="text" maxlength="3000" placeholder="Une adresse, une rencontre, un détail à retenir…" required></textarea></div><label class="checkbox-field"><input name="highlight" type="checkbox"> Marquer comme moment fort</label><button class="button primary full" type="submit">Enregistrer dans le carnet</button></form>`);
   }
   async function geocodeWishlist(id) {
     const place = state.wishlist.find(entry => entry.id === id);
@@ -121,10 +132,10 @@
     'delete-check': button => { state.checks = state.checks.filter(check => check.id !== button.dataset.id); V.save('via.checks.v2', state.checks); render(); },
     'share-checklist': () => shareText('Checklist Via — Italie', `CHECKLIST VIA — ITALIE\n\n${state.checks.map(check => `[${check.done ? 'x' : ' '}] ${check.text}`).join('\n')}`),
     'import-checklist': () => V.openModal('Importer une checklist', '<form id="importChecksForm"><div class="field"><label for="checksImport">Liste reçue</label><textarea id="checksImport" name="text" placeholder="[ ] Passeports\n[x] Billets hors ligne\n[ ] Carte grise" required></textarea><small>Collez une liste partagée au format [ ] / [x], ou un export JSON Via.</small></div><div class="field"><label for="checksMode">Mode</label><select id="checksMode" name="mode"><option value="merge">Fusionner avec ma liste</option><option value="replace">Remplacer ma liste</option></select></div><button class="button primary full" type="submit">Importer</button></form>'),
-    'add-note': () => V.openModal('Ajouter un souvenir', `<form id="noteForm"><div class="field"><label for="noteTitle">Titre</label><input id="noteTitle" name="title" maxlength="120" placeholder="Une glace inoubliable…" required></div><div class="field"><label for="noteDay">Journée</label><select id="noteDay" name="dayDate">${DATA.days.map(day => `<option value="${day.date}"${day.date === V.currentDay().date ? ' selected' : ''}>${esc(day.label)} · ${esc(day.title)}</option>`).join('')}</select></div><div class="field"><label for="noteText">Votre note</label><textarea id="noteText" name="text" maxlength="3000" placeholder="Une adresse, une rencontre, un détail à retenir…" required></textarea></div><label class="checkbox-field"><input name="highlight" type="checkbox"> Marquer comme moment fort</label><button class="button primary full" type="submit">Enregistrer dans le carnet</button></form>`),
+    'add-note': openNoteForm,
     'toggle-note': button => { const note = state.notes.find(entry => entry.id === button.dataset.id); if (!note) return; note.highlight = !note.highlight; V.save('via.notes.v2', state.notes); render(); },
     'delete-note': button => { if (!confirm('Supprimer cette note ?')) return; state.notes = state.notes.filter(note => note.id !== button.dataset.id); V.save('via.notes.v2', state.notes); render(); V.toast('Note supprimée'); },
-    'share-notes': () => shareText('Carnet Via — Italie', `CARNET VIA — ITALIE\n\n${state.notes.map(note => `${note.highlight ? '★ ' : ''}${note.title}\n${V.formatDate(note.dayDate)}\n${note.text}`).join('\n\n---\n\n')}`)
+    'share-notes': () => shareText('Carnet Via — Italie', `CARNET VIA — ITALIE\n\n${state.notes.filter(noteUnlocked).map(note => `${note.highlight ? '★ ' : ''}${note.title}\n${V.formatDate(note.dayDate)}\n${note.text}`).join('\n\n---\n\n')}`)
   });
 
   V.forms.wishlistForm = form => {

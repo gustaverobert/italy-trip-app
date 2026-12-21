@@ -25,8 +25,8 @@
   const hasCoordinates = place => place && place.lat !== null && place.lat !== '' && place.lng !== null && place.lng !== '' && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng));
   const position = place => ({ lat: Number(place.lat), lng: Number(place.lng) });
   function dayRoutePlaces() { const day = V.currentDay(); return day.driving === false ? V.getStopPlaces(day) : V.getRoutePlaces(day); }
-  function localKey() { try { return localStorage.getItem('via.googleMapsKey.v2') || ''; } catch { return ''; } }
-  function apiKey() { return localKey() || V.CONFIG.googleMapsApiKey || ''; }
+  function apiKey() { return V.CONFIG.googleMapsApiKey || ''; }
+  function dayLocked() { return Boolean(V.enigmes && !V.enigmes.isUnlocked(V.currentDay().date)); }
 
   function collectPlaces() {
     const day = V.currentDay();
@@ -49,6 +49,7 @@
     return places;
   }
   function visiblePlaces() {
+    if (dayLocked()) return [];
     return collectPlaces().filter(place => state.mapLayers[place.group] !== false);
   }
   function placeIcon(place) {
@@ -61,7 +62,8 @@
   function renderDayTabs() {
     const day = V.currentDay();
     $('#mapDayTabs').innerHTML = DATA.days.map((entry, index) => `<button class="chip${index === state.dayIndex ? ' active' : ''}" type="button" data-action="select-day" data-index="${index}">${esc(entry.short)}</button>`).join('');
-    $('#mapSubtitle').textContent = `${V.formatDate(day.date)} · ${day.title}`;
+    $('#mapSubtitle').textContent = dayLocked() ? `${V.formatDate(day.date)} · Étape masquée` : `${V.formatDate(day.date)} · ${day.title}`;
+    V.enigmes?.decorateDayChips();
   }
   function renderRoute() {
     const day = V.currentDay();
@@ -86,7 +88,20 @@
     const infos = DATA.ztlInfo.filter(info => cities.includes(info.city));
     $('#ztlList').innerHTML = `${infos.length ? infos.map(info => `<article class="ztl-card"><h3>${esc(info.city)} · ${esc(info.label)}</h3><p>${esc(info.note)}</p><a href="${esc(info.url)}" target="_blank" rel="noopener">Consulter la source officielle ↗</a></article>`).join('') : '<div class="card empty">Aucun tracé ZTL intégré pour cette étape. Vérifiez toujours la signalisation locale.</div>'}<div class="notice"><strong>Important :</strong> les polygones sont informatifs et ne donnent aucun droit d’accès. Horaires, permissions, arrêtés et panneaux sur place priment.</div>`;
   }
-  function renderLists() { renderRoute(); renderLayers(); renderPlaceList(); renderZtlList(); }
+  function renderLists() {
+    $('#mapLayers').hidden = dayLocked();
+    $('.map-card').hidden = dayLocked();
+    if (dayLocked()) {
+      placeRegistry = new Map();
+      $('#mapRouteCard').innerHTML = `<div class="route-summary map-locked-card">${icon('lock')}<p class="eyebrow">ÉTAPE MASQUÉE</p><h3>Résolvez l’énigme pour révéler cette journée.</h3><p>Les itinéraires, logements, villes et ZTL datés restent cachés pour le profil actif.</p><button class="button small" type="button" data-action="tab" data-tab="today">Ouvrir l’énigme du jour</button></div>`;
+      $('#mapModeNotice').innerHTML = '';
+      $('#mapPlaceCount').textContent = 'Masqué';
+      $('#mapPlaces').innerHTML = '<div class="empty">Les repères de cette étape sont verrouillés.</div>';
+      $('#ztlList').innerHTML = '<div class="card empty">Les informations ZTL de la ville secrète sont masquées.</div>';
+      return;
+    }
+    renderRoute(); renderLayers(); renderPlaceList(); renderZtlList();
+  }
 
   function updateModeNotice() {
     const element = $('#mapModeNotice');
@@ -96,7 +111,7 @@
     }
     if (mode === 'loading') { element.innerHTML = '<div class="notice info">Chargement de Google Maps et des calques…</div>'; return; }
     if (mode === 'error') { element.innerHTML = '<div class="notice">La clé Google Maps semble invalide ou restreinte. Le mode carte simplifié reste disponible.</div>'; return; }
-    element.innerHTML = `<div class="notice"><strong>Mode carte simplifié.</strong> Google Maps et le GPS fonctionnent. Pour afficher tous les repères et les polygones ZTL sur la carte, ajoutez une clé Google Maps JavaScript.<br><button class="text-button" type="button" data-action="map-settings">Configurer la carte →</button></div>`;
+    element.innerHTML = '<div class="notice"><strong>Mode carte simplifié.</strong> La carte et le GPS restent disponibles. Vérifiez la clé dans <strong>config.js</strong> et son autorisation pour Maps JavaScript API.</div>';
   }
   function refreshFallback() {
     const dayPlace = V.getStopPlaces().at(-1) || V.getStopPlaces()[0];
@@ -111,7 +126,7 @@
   function loadGoogleMaps(key) {
     if (window.google?.maps) return Promise.resolve();
     if (mapsPromise) return mapsPromise;
-    mapsPromise = new Promise((resolve, reject) => {
+    const promise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&language=fr`;
       script.async = true; script.defer = true;
@@ -119,7 +134,9 @@
       script.onerror = () => reject(new Error('Chargement de Google Maps impossible'));
       document.head.appendChild(script);
     });
-    return mapsPromise;
+    mapsPromise = promise;
+    promise.catch(() => { if (mapsPromise === promise) mapsPromise = null; });
+    return promise;
   }
   function initMap() {
     if (map) return;
@@ -188,6 +205,7 @@
     markers.push(marker); markerRegistry.set('user', marker);
   }
   function renderGoogleMap(preserveView = false) {
+    if (dayLocked()) { clearMapObjects(); return; }
     if (!map || mode !== 'full') return;
     clearMapObjects();
     visiblePlaces().forEach(addMarker);
@@ -204,6 +222,18 @@
     }
   }
   function renderMap(preserveView = false) {
+    const locked = dayLocked();
+    $('.map-card').hidden = locked;
+    $('#mapLayers').hidden = locked;
+    if (locked) {
+      clearMapObjects();
+      infoWindow?.close();
+      $('#googleMap').hidden = true;
+      $('#mapFallback').hidden = true;
+      $('#mapFallback').removeAttribute('src');
+      $('#mapModeNotice').innerHTML = '';
+      return;
+    }
     if (mode === 'full') {
       $('#googleMap').hidden = false; $('#mapFallback').hidden = true;
       renderGoogleMap(preserveView);
@@ -212,6 +242,7 @@
   }
 
   async function onTab() {
+    if (dayLocked()) { renderMap(); return; }
     const key = apiKey();
     if (!key) { mode = 'fallback'; renderMap(); return; }
     if (authFailed) { mode = 'error'; renderMap(); return; }
@@ -234,10 +265,11 @@
       const response = await fetch('./data/ztl.geojson');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       ztl = await response.json(); ztlError = '';
-      if (mode === 'full') renderGoogleMap(true);
+      if (mode === 'full' && !dayLocked()) renderGoogleMap(true);
     } catch { ztlError = 'Vérifiez votre connexion puis rechargez l’application.'; updateModeNotice(); }
   }
   async function locate() {
+    if (dayLocked()) { V.toast('Résolvez d’abord l’énigme de cette étape.'); return; }
     const button = $('[data-action="locate-map"]'); button.disabled = true;
     V.toast('Recherche de votre position…');
     try {
@@ -249,16 +281,9 @@
     } catch (error) { V.toast(error.message); }
     finally { button.disabled = false; }
   }
-  function openSettings() {
-    const key = localKey();
-    V.openModal('Configurer Google Maps', `<form id="mapsKeyForm"><div class="notice info">La clé de <strong>config.js</strong> est utilisée automatiquement. Le mode simplifié reste disponible sans clé.</div><div class="field mt-12"><label for="mapsKey">Remplacement local de la clé (facultatif)</label><input id="mapsKey" name="key" type="text" autocomplete="off" spellcheck="false" value="${esc(key)}" placeholder="AIza…"><small>Enregistrée uniquement dans ce navigateur et prioritaire sur config.js.</small></div><p class="form-help">Dans Google Cloud, activez <strong>Maps JavaScript API</strong>, <strong>Routes API</strong> pour les distances avec trafic et <strong>Places API (New)</strong> pour les restaurants. Restreignez la clé au referrer <strong>https://gustaverobert.github.io/italy-trip-app/*</strong> et aux API nécessaires. <a href="https://console.cloud.google.com/google/maps-apis/" target="_blank" rel="noopener" style="text-decoration:underline">Ouvrir Google Cloud ↗</a></p><button class="button primary full mt-12" type="submit">Enregistrer et recharger la carte</button>${key ? '<button class="button danger full mt-8" type="button" data-action="clear-maps-key">Retirer la clé de cet appareil</button>' : ''}</form>`);
-  }
-
   Object.assign(V.actions, {
     'toggle-layer': button => { const layer = button.dataset.layer; state.mapLayers[layer] = state.mapLayers[layer] === false; V.save('via.mapLayers.v2', state.mapLayers); renderLists(); renderMap(true); },
     'locate-map': locate,
-    'map-settings': openSettings,
-    'clear-maps-key': () => { try { localStorage.removeItem('via.googleMapsKey.v2'); } catch { /* ignoré */ } location.reload(); },
     'focus-place': button => {
       const place = placeRegistry.get(button.dataset.key); if (!place || !hasCoordinates(place)) return;
       if (mode === 'full' && map) {
@@ -271,12 +296,6 @@
     },
     'directions-registry': button => { const place = placeRegistry.get(button.dataset.key); if (place) V.directionsTo(place, place.kind === 'parking' ? 'walking' : 'driving'); }
   });
-  V.forms.mapsKeyForm = form => {
-    const key = new FormData(form).get('key').trim();
-    if (!key) { V.toast('Saisissez une clé API valide.'); return; }
-    try { localStorage.setItem('via.googleMapsKey.v2', key); } catch { V.toast('Impossible de mémoriser la clé.'); return; }
-    location.reload();
-  };
   window.gm_authFailure = () => { authFailed = true; mode = 'error'; mapsPromise = null; renderMap(); };
 
   V.maps = { renderDayTabs, renderLists, onTab, onDayChange, onDataChange, loadZtl, renderMap,

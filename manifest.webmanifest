@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Via — carnet de voyage",
   "short_name": "Via",
-  "description": "Programme, billets hors ligne, carte Google Maps et guide du voyage en Italie.",
+  "description": "Énigmes quotidiennes, programme, billets hors ligne, carte Google Maps et guide du voyage en Italie.",
   "lang": "fr-FR",
   "start_url": "./",
   "scope": "./",

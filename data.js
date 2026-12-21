@@ -141,7 +141,7 @@ window.VIA_DATA = {
   tickets: [
     {
       id: "brunelleschi", title: "Brunelleschi Pass", subtitle: "Duomo de Florence · 2 titulaires",
-      date: "30 décembre 2026", time: "Montée du Dôme à 18:00 sharp", placeId: "florence",
+      dayDate: "2026-12-30", date: "30 décembre 2026", time: "Montée du Dôme à 18:00 sharp", placeId: "florence",
       validity: "Valable 3 jours calendaires du 30 décembre 2026 au 1er janvier 2027",
       price: "30 € par personne",
       details: [
@@ -163,7 +163,7 @@ window.VIA_DATA = {
     },
     {
       id: "cappelle", title: "Cappelle Medicee", subtitle: "Florence · 2 billets nominatifs",
-      date: "31 décembre 2026", time: "Créneau d’entrée 10:00–10:15", placeId: "cappelle",
+      dayDate: "2026-12-31", date: "31 décembre 2026", time: "Créneau d’entrée 10:00–10:15", placeId: "cappelle",
       validity: "Une seule entrée par billet, à la date et à l’heure réservées",
       price: "14 € par personne · 28 € pour les 2 billets",
       details: [

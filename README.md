@@ -8,7 +8,8 @@ Aucun framework ni build n’est nécessaire. Le noyau, les photos, les QR et le
 
 ## Les quatre onglets
 
-### 1. Aujourd’hui
+### 1. Étape du jour
+- **Verrou anti-spoiler** : le programme et les suggestions restent masqués jusqu’à la résolution de l’énigme par le profil actif.
 - Programme par journée et rendez-vous « en ce moment » / « prochain » lorsque la date correspond.
 - **Trois incontournables** par ville étape, avec sélecteur de ville pour les journées à plusieurs étapes. Ces cartes ne contiennent ni bouton Itinéraire ni bouton Maps.
 - **Itinéraire du jour complet** avec les logements comme points de départ/arrivée, distance totale et durée avec trafic.
@@ -20,13 +21,15 @@ Aucun framework ni build n’est nécessaire. Le noyau, les photos, les QR et le
 - L’ancien bloc Budget express et ses dépenses ont été supprimés.
 
 ### 2. Billets
+- Les billets musée et hébergements datés ne sont visibles qu’après résolution de l’énigme correspondante ; les documents personnels restent accessibles.
 - **Quatre QR originaux extraits et décodés** : deux Brunelleschi Pass et deux Cappelle Medicee, dont celui de Chloé.
 - QR agrandissables et disponibles hors ligne, avec uniquement les informations utiles et les alertes de cohérence des PDF.
 - Hébergements, confirmations et codes d’auto-enregistrement à importer.
 - Documents véhicule, identité, transport et autres pièces jointes dans IndexedDB ; codes masqués par défaut.
 
 ### 3. Carte
-- Clé Google Maps déjà renseignée dans `config.js` et utilisée automatiquement.
+- Itinéraire, villes, logements et ZTL datés masqués tant que l’étape est verrouillée.
+- Clé Google Maps déjà renseignée dans `config.js` et utilisée automatiquement ; aucun bouton ni formulaire de configuration dans l’interface.
 - Google Maps centré sur l’étape ou sur la position GPS du téléphone.
 - Journées, étapes réelles, logement, wishlist et parkings avec boutons GPS.
 - Calques personnalisables : itinéraire, wishlist, parkings et ZTL.
@@ -36,8 +39,17 @@ Aucun framework ni build n’est nécessaire. Le noyau, les photos, les QR et le
 ### 4. Guide
 - Riposo, ZTL, fêtes, numéros d’urgence cliquables et glossaire italien hors ligne.
 - **Juste sous le mot du jour**, traduction d’un texte saisi italien → français avec MyMemory.
-- Juste en dessous, **photo en direct façon Lens** : appareil photo natif iPhone, OCR italien local avec Tesseract.js, texte reconnu modifiable puis traduction française.
-- Wishlist restaurants/activités par ville, checklist partageable/importable **(copie, pas de synchronisation temps réel)** et notes/highlights.
+- Juste en dessous, **photo en direct façon Lens** : appareil photo natif iPhone, orientation EXIF normalisée, contraste amélioré, modèle italien haute précision et seconde passe si nécessaire. Un résultat douteux bloque la traduction automatique au lieu d’envoyer du charabia ; le texte reste modifiable.
+- Wishlist restaurants/activités et notes filtrées selon les étapes déverrouillées, checklist partageable/importable **(copie, pas de synchronisation temps réel)**.
+
+## Énigmes du jour
+
+- Six jeux sur les six jours : **code secret, photo mystère, rébus, quiz à trois indices, puzzle de neuf pièces**, puis une **variante différente du code secret** pour le sixième jour.
+- Chaque participant crée un profil local. Changer de profil reverrouille immédiatement les étapes que ce participant n’a pas résolues ; progrès et scores sont indépendants.
+- Base de **100 points** par jeu, minimum 20. Erreur : −10 points, ou −5 pour le quiz. Indices du quiz : −20, −15 puis −15 points. Le puzzle se joue en touchant deux pièces pour les échanger, puis en identifiant le lieu reconstitué.
+- Le programme, les billets/hébergements datés, la carte du jour, les villes de la wishlist et les notes datées sont filtrés. Urgences, traducteur et documents personnels restent accessibles.
+- Une vérification toutes les 30 secondes et au retour au premier plan détecte le changement de jour pendant le voyage.
+- **Limite :** il s’agit d’un masquage anti-spoiler dans l’interface, pas d’un coffre-fort. Les données du voyage restent dans les fichiers publics JavaScript et les empreintes de réponses ne sont pas cryptographiques. Il n’y a ni compte, ni serveur, ni classement en ligne.
 
 ## Publier et installer sur iPhone
 
@@ -61,9 +73,9 @@ Activer les trois services suivants dans le projet Google Cloud, avec facturatio
 2. **Routes API** : distance, route la plus courte et durée avec trafic en temps réel.
 3. **Places API (New)** : notes, tarifs et sélection des restaurants en direct.
 
-Restreindre la clé au referrer `https://gustaverobert.github.io/italy-trip-app/*` et aux seules API nécessaires. Le bouton de configuration de l’onglet Carte permet seulement un remplacement local sur un appareil.
+Restreindre la clé au referrer `https://gustaverobert.github.io/italy-trip-app/*` et aux seules API nécessaires. La clé se modifie uniquement dans `config.js` ; l’ancien bouton de configuration et le remplacement local ont été supprimés.
 
-**État testé le 21 décembre 2026 :** Maps JavaScript fonctionne sur le domaine GitHub Pages. Routes et Places répondent `PERMISSION_DENIED` avec la clé testée. Il faut donc activer/autoriser ces deux services pour leur mode direct. En attendant :
+**État testé le 21 décembre 2026 à 01:00, après l’activation signalée :** Maps JavaScript fonctionne sur GitHub Pages, mais les appels REST directs de Routes et Places répondent encore **403 `PERMISSION_DENIED`, raison `ACCESS_DENIED`**, pour `routes.googleapis.com` et `places.googleapis.com`. L’activation seule ne suffit donc pas dans l’état actuel. Vérifier que les API sont activées **dans le même projet que celui de la clé**, que la facturation est active et que les **restrictions d’API de la clé** autorisent Routes API et Places API (New), en plus du referrer. Les boutons **Réessayer** et **Actualiser la sélection** relancent les appels après correction. En attendant :
 - le trajet affiche une explication et n’invente aucune distance ;
 - les restaurants affichent une sélection de secours datée, issue de recherches publiques Google Maps « restaurants pas chers » ;
 - le bouton Waze reste utilisable.
@@ -84,7 +96,7 @@ Le secours dans `data.js` contient trois adresses par ville, toutes notées au m
 
 ## Hors ligne et services en ligne
 
-Le service worker met en cache le HTML, CSS, JavaScript, les icônes, les photos, les quatre QR, le GeoJSON et les suggestions de secours. Sont disponibles hors ligne : programme, incontournables, restaurants de secours, billets, documents importés, stationnement, wishlist, checklist, notes et glossaire.
+Le service worker met en cache le HTML, CSS, JavaScript, les icônes, les photos, les images des énigmes, les quatre QR, le GeoJSON et les suggestions de secours. Sont disponibles hors ligne : énigmes et profils, programme déjà déverrouillé, incontournables, restaurants de secours, billets déverrouillés, documents importés, stationnement, wishlist, checklist, notes et glossaire.
 
 Nécessitent Internet : fonds Google Maps, calcul du trafic, actualisation Places, itinéraires Waze, météo actualisée, géocodage, traduction MyMemory et premier chargement de Tesseract/des données OCR italiennes.
 
@@ -94,7 +106,7 @@ Nécessitent Internet : fonds Google Maps, calcul du trafic, actualisation Place
 - Les quatre QR musée intégrés dans `assets/tickets/` et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
 - Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git. Ils restent dans le dossier local. **L’historique Git précédent contient encore les anciens PDF** : un nouveau commit ne les efface pas. Pour une confidentialité réelle, il faudrait nettoyer l’historique et demander de nouveaux billets aux émetteurs.
 - Les documents importés restent dans IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
-- Stationnement, wishlist, checklist et notes utilisent localStorage.
+- Stationnement, wishlist, checklist, notes, **noms des participants, progrès et scores des énigmes** utilisent localStorage.
 - La photo et l’OCR restent sur l’appareil. **Le texte saisi ou reconnu est transmis à MyMemory** pour la traduction. Ne pas photographier/traduire de documents confidentiels.
 - La géolocalisation n’est demandée qu’à la suite d’une action explicite.
 
@@ -111,17 +123,19 @@ Nécessitent Internet : fonds Google Maps, calcul du trafic, actualisation Place
 ```text
 index.html                 Coquille et navigation
 styles.css                 Design mobile et safe areas iOS
-app.js                     Noyau, Aujourd’hui et Billets
+app.js                     Noyau, Étape du jour et Billets
+puzzles.js                 Formats, indices et empreintes des énigmes
+enigmes.js                 Profils, scores, jeux et verrou anti-spoiler
 map.js                     Google Maps, GPS et calques
 routing.js                 Routes Google, distance minimale et trafic
 data.js                    Voyage, incontournables et restaurants de secours
 restaurants.js             Filtres Google Places et sélection de trois adresses
-translate.js               MyMemory, appareil photo et OCR Tesseract
+translate.js               MyMemory, appareil photo et OCR Tesseract contrôlé
 guide.js                   Guide, wishlist, checklist et notes
 config.js                  Clé Google publique côté client
 manifest.webmanifest       Installation PWA
 sw.js                      Cache hors ligne
-assets/                    Icônes, photos et quatre QR
+assets/                    Icônes, photos, images de jeux et quatre QR
 data/ztl.geojson           Tracés municipaux
 data/SOURCES.md            Sources, licences et méthodes
 ```
@@ -134,7 +148,10 @@ data/SOURCES.md            Sources, licences et méthodes
 - Suppression des anciens blocs, trois incontournables/restaurants, liens Waze et quatre QR.
 - Double Google simulé : choix de la route de 180 km contre 200 km, trafic, ordre des étapes et filtres Places validés.
 - Vraie carte Google Maps chargée sur le domaine GitHub Pages sans erreur d’authentification.
-- MyMemory réel testé ; vrai OCR Tesseract testé avec reconnaissance exacte de « Il conto, per favore ».
-- Persistance IndexedDB et rechargement hors ligne avec les quatre QR et les secours.
+- MyMemory réel : « Il conto, per favore » → « L'addition s'il vous plaît ! ».
+- Vrai OCR Tesseract sur un menu italien incliné et texturé : texte intégral reconnu exactement, confiance 95 %. Texte absurde bloqué avant MyMemory ; correction manuelle puis traduction validées.
+- Six énigmes jouées de bout en bout, pénalités et indices, puzzle en neuf pièces, deux profils indépendants, score total et persistance vérifiés.
+- Verrous testés sur accueil, billets, carte, wishlist et notes ; affichage 320/390 px sans débordement.
+- Persistance IndexedDB et rechargement hors ligne avec les quatre QR, les secours, la photo mystère et le puzzle.
 
 Voir `data/SOURCES.md` pour les licences, les sources ZTL, les méthodes de relevé et les services en ligne.

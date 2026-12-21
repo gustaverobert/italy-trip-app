@@ -47,7 +47,7 @@
   function friendlyError(error) {
     const message = String(error?.message || error || 'Service indisponible');
     if (!navigator.onLine) return 'Connexion requise pour actualiser les notes.';
-    if (/PERMISSION|REQUEST_DENIED|403|API key/i.test(message)) return 'Activez Places API (New) dans Google Cloud et autorisez-la pour cette clé.';
+    if (/PERMISSION|REQUEST_DENIED|403|API key/i.test(message)) return 'Places API (New) refuse cette clé (ACCESS_DENIED). Vérifiez le même projet Google Cloud, la facturation et les restrictions d’API de la clé, puis actualisez.';
     return message;
   }
   function nameKey(value) {

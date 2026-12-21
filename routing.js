@@ -22,7 +22,7 @@
   function friendlyError(error) {
     const message = String(error?.message || error || 'Service indisponible');
     if (/PERMISSION|REQUEST_DENIED|403|API key/i.test(message)) {
-      return 'Routes API n’est pas activée ou la clé ne l’autorise pas. Activez Routes API dans Google Cloud puis réessayez.';
+      return 'Routes API refuse cette clé (ACCESS_DENIED). Vérifiez son activation dans le même projet Google Cloud, la facturation et les restrictions d’API de la clé, puis réessayez.';
     }
     if (!navigator.onLine) return 'Connexion requise pour calculer le trafic. Le bouton Waze reste utilisable.';
     return `Itinéraire avec trafic indisponible : ${message}`;

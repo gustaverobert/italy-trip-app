@@ -1,18 +1,19 @@
-const CACHE = 'via-shell-v2.1.0';
+const CACHE = 'via-shell-v3.0.0';
 const CORE = [
-  './', './index.html', './styles.css', './config.js', './data.js', './app.js', './map.js',
+  './', './index.html', './styles.css', './config.js', './data.js', './puzzles.js', './app.js', './enigmes.js', './map.js',
   './routing.js', './restaurants.js', './translate.js', './guide.js',
   './manifest.webmanifest', './data/ztl.geojson', './data/SOURCES.md',
   './assets/icons/apple-touch-icon.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/images/rumilly.jpg', './assets/images/asti.jpg', './assets/images/bologna.jpg',
   './assets/images/florence.jpg', './assets/images/pisa.jpg', './assets/images/lucca.jpg',
   './assets/images/genoa.jpg', './assets/images/meylan.jpg',
+  './assets/puzzles/photo-jour-2.jpg', './assets/puzzles/puzzle-jour-5.jpg',
   './assets/tickets/brunelleschi-gustave.png', './assets/tickets/brunelleschi-chloe.png',
   './assets/tickets/cappelle-gustave.png', './assets/tickets/cappelle-chloe.png'
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE && (key.startsWith('via-') || key.startsWith('italy-'))).map(key => caches.delete(key)))).then(() => self.clients.claim()));

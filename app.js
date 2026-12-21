@@ -51,7 +51,8 @@ window.Via = (() => {
     check: '<path d="m5 12 4 4L19 6"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>',
     camera: '<path d="M4 7h3l2-3h6l2 3h3v13H4Z"/><circle cx="12" cy="13" r="4"/>',
-    languages: '<path d="M4 5h10M9 3v2m-3 2c1 4 4 7 8 9m-6-4c1 2 3 4 6 5M13 21l4-10 4 10m-6-3h4"/>'
+    languages: '<path d="M4 5h10M9 3v2m-3 2c1 4 4 7 8 9m-6-4c1 2 3 4 6 5M13 21l4-10 4 10m-6-3h4"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
   };
   function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.pin}</svg>`; }
   function esc(value) {
@@ -308,6 +309,7 @@ window.Via = (() => {
 
   function renderToday() {
     const day = currentDay();
+    if (api.enigmes && !api.enigmes.isUnlocked(day.date)) { api.enigmes.renderLocked(day); return; }
     const nowInfo = getNowInfo(day);
     const destination = getStopPlaces(day).at(-1) || getPlace(day.stopIds[0]);
     const image = destination?.image || day.image;
@@ -324,6 +326,7 @@ window.Via = (() => {
       </div>
       <div class="today-sheet">
         <div class="chip-row day-chips" aria-label="Choisir une journée">${DATA.days.map((entry, index) => `<button class="chip${index === state.dayIndex ? ' active' : ''}" type="button" data-action="select-day" data-index="${index}">${esc(entry.short)}</button>`).join('')}</div>
+        ${api.enigmes?.solvedBanner(day) || ''}
         <section class="now-card"><p class="eyebrow">${esc(nowInfo.label)}</p><div class="now-meta">${icon(item.time ? 'clock' : 'calendar')} ${item.time ? esc(item.time) + (item.endTime ? `–${esc(item.endTime)}` : '') : 'Horaire flexible'}</div><h3>${esc(item.title)}</h3><p>${esc(item.detail)}</p>${item.ticketId ? `<button class="button small" type="button" data-action="open-ticket" data-id="${esc(item.ticketId)}">${icon('ticket')} Voir le billet</button>` : ''}</section>
         <section class="content-section"><div class="section-heading"><h2>Au programme</h2><span class="section-meta">${esc(day.short)}</span></div><div class="card schedule-list">${scheduleMarkup(day, nowInfo)}</div></section>
         ${highlightsMarkup(day, exploreCity)}
@@ -335,9 +338,12 @@ window.Via = (() => {
       </div>`;
     api.routing?.mount();
     api.restaurants?.mount(exploreCity);
+    api.enigmes?.updateNav();
+    api.enigmes?.decorateDayChips();
   }
 
   async function refreshWeather(source = 'gps') {
+    if (api.enigmes && !api.enigmes.isUnlocked(currentDay().date)) { toast('Résolvez d’abord l’énigme de cette étape.'); return; }
     if (state.weatherLoading) return;
     state.weatherLoading = true; state.weatherError = ''; renderToday();
     try {
@@ -376,6 +382,11 @@ window.Via = (() => {
       <button class="button primary full" type="submit">Enregistrer sur cet appareil</button><p class="form-help">Ce repère alimente aussi le calque Parkings de la carte. Il n’est pas synchronisé.</p></form>`);
   }
 
+  function datedContentUnlocked(date) { return !api.enigmes || api.enigmes.isUnlocked(date); }
+  function lockedContentMarkup(count, label, pluralLabel = `${label}s`) {
+    if (!count) return '';
+    return `<div class="card empty locked-content">${icon('lock')}<strong>${count} ${esc(count > 1 ? pluralLabel : label)} masqué${count > 1 ? 's' : ''}</strong>Résolvez l’énigme correspondante avec le profil actif pour révéler ce contenu.</div>`;
+  }
   function ticketCardMarkup(ticket) {
     return `<article class="card ticket-card" id="ticket-${esc(ticket.id)}"><div class="ticket-head"><span class="place-icon">${icon('ticket')}</span><div class="ticket-heading"><h3>${esc(ticket.title)}</h3><p>${esc(ticket.subtitle)}</p></div></div>
       <div class="ticket-facts"><span class="ticket-fact">${esc(ticket.date)}</span><span class="ticket-fact">${esc(ticket.time)}</span><span class="ticket-fact">${esc(ticket.price)}</span></div>
@@ -389,15 +400,20 @@ window.Via = (() => {
     return `<div class="card list-card">${[...state.documents].sort((a, b) => b.createdAt - a.createdAt).map(document => `<div class="document-row"><span class="place-icon small ${document.type === 'identity' || document.type === 'vehicle' ? 'sand' : ''}">${icon(document.type === 'access' ? 'key' : document.type === 'vehicle' ? 'car' : document.type === 'identity' ? 'users' : 'file')}</span><div class="document-copy"><h3>${esc(document.title)}</h3><p>${esc(DOCUMENT_TYPES[document.type] || 'Document')}${document.date ? ` · ${esc(formatDate(document.date, { weekday: undefined }))}` : ''}${document.time ? ` à ${esc(document.time)}` : ''}${document.notes ? `<br>${esc(document.notes)}` : ''}</p>${document.code ? `<div class="code-line"><span class="secret-code" data-value="${esc(document.code)}">••••••••</span><button class="text-button" type="button" data-action="toggle-secret">Afficher</button></div>` : ''}</div><div class="document-actions">${document.file ? `<button class="icon-button soft" type="button" data-action="open-document" data-id="${esc(document.id)}" aria-label="Ouvrir la pièce jointe">${icon('file')}</button>` : ''}<button class="delete-button" type="button" data-action="delete-document" data-id="${esc(document.id)}" aria-label="Supprimer ${esc(document.title)}">${icon('trash')}</button></div></div>`).join('')}</div>`;
   }
   function staysMarkup() {
-    return `<div class="card list-card">${DATA.stays.map(stay => {
+    const visibleStays = DATA.stays.filter(stay => DATA.days.some(day => day.stayId === stay.id && datedContentUnlocked(day.date)));
+    const lockedCount = DATA.stays.length - visibleStays.length;
+    const rows = visibleStays.map(stay => {
       const place = getPlace(stay.placeId);
       const linked = state.documents.filter(document => document.stayId === stay.id);
       return `<div class="stay-row"><span class="place-icon small">${icon('bed')}</span><div class="stay-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p><span class="tag ${linked.length ? '' : 'sand'} mt-8">${linked.length ? 'Confirmation ajoutée' : 'Confirmation à ajouter'}</span></div><div class="stay-actions"><button class="button secondary small" type="button" data-action="add-document" data-stay-id="${esc(stay.id)}">${icon('plus')} Confirmation / code</button>${stay.url ? `<button class="button ghost small" type="button" data-action="open-link" data-url="${esc(stay.url)}">Site ↗</button>` : ''}<button class="button ghost small" type="button" data-action="directions-place" data-place-id="${esc(place.id)}">GPS</button></div>${stay.warning ? `<div class="notice" style="width:100%">${esc(stay.warning)}</div>` : ''}</div>`;
-    }).join('')}</div><div class="notice">Gênes · nuit du 1er au 2 janvier : hébergement encore à définir.</div>`;
+    }).join('');
+    return `${visibleStays.length ? `<div class="card list-card">${rows}</div>` : ''}${lockedContentMarkup(lockedCount, 'hébergement')}${datedContentUnlocked('2027-01-01') ? '<div class="notice">Gênes · nuit du 1er au 2 janvier : hébergement encore à définir.</div>' : ''}`;
   }
   function renderTickets() {
+    const visibleTickets = DATA.tickets.filter(ticket => datedContentUnlocked(ticket.dayDate));
+    const lockedTickets = DATA.tickets.length - visibleTickets.length;
     $('#ticketsContent').innerHTML = `
-      <section><div class="section-heading"><h2>Billets musée</h2><span class="section-meta">QR originaux extraits</span></div>${DATA.tickets.map(ticketCardMarkup).join('')}</section>
+      <section><div class="section-heading"><h2>Billets musée</h2><span class="section-meta">QR originaux extraits</span></div>${visibleTickets.map(ticketCardMarkup).join('')}${lockedContentMarkup(lockedTickets, 'billet daté', 'billets datés')}</section>
       <section class="document-section"><div class="section-heading"><h2>Hébergements</h2><span class="section-meta">À vérifier</span></div>${staysMarkup()}</section>
       <section class="document-section"><div class="section-heading"><h2>Mes documents</h2><button class="text-button" type="button" data-action="add-document">＋ Ajouter</button></div>${documentsMarkup()}<button class="button secondary full mt-12" type="button" data-action="add-document">${icon('plus')} Ajouter un document ou un code</button></section>
       <div class="privacy-note">${icon('lock')}<div><strong>Confidentialité</strong><br>Les documents importés restent dans IndexedDB, sans chiffrement ni synchronisation. Protégez votre iPhone et faites une sauvegarde. Les QR musée intégrés sont des fichiers publics du site : n’y ajoutez jamais de pièce d’identité.</div></div>`;
@@ -418,6 +434,7 @@ window.Via = (() => {
   }
   function showQr(ticketId, holderIndex) {
     const ticket = DATA.tickets.find(entry => entry.id === ticketId);
+    if (ticket && !datedContentUnlocked(ticket.dayDate)) { toast('Ce billet reste masqué tant que son énigme n’est pas résolue.'); return; }
     const holder = ticket?.holders[holderIndex];
     if (!holder) return;
     openModal(holder.name, `<img class="qr-large" src="${esc(holder.qrImage)}" alt="QR code agrandi de ${esc(holder.name)}"><div class="card card-padded"><span class="tag">${esc(ticket.title)}</span><h3 class="mt-12">${esc(ticket.date)} · ${esc(ticket.time)}</h3><p class="small muted mt-8">${esc(ticket.validity)}</p><div class="reference-grid"><div class="reference-item"><small>Référence</small><strong>${esc(holder.reference)}</strong></div><div class="reference-item"><small>Valeur décodée du QR</small><strong>${esc(holder.qrValue)}</strong></div></div><button class="button secondary full mt-12" type="button" data-action="copy-text" data-value="${esc(holder.qrValue)}">Copier la valeur du QR</button></div>${holder.warning ? `<div class="notice">${esc(holder.warning)}</div>` : ''}`);
@@ -474,7 +491,11 @@ window.Via = (() => {
     'complete-leg': () => { const day = currentDay(); const legs = getLegs(day); state.legProgress[day.date] = Math.min((Number(state.legProgress[day.date]) || 0) + 1, legs.length); save('via.legProgress.v2', state.legProgress); renderToday(); },
     'reset-legs': () => { const day = currentDay(); state.legProgress[day.date] = 0; save('via.legProgress.v2', state.legProgress); renderToday(); },
     'directions-place': button => { const place = getPlace(button.dataset.placeId); if (place) directionsTo(place); },
-    'open-ticket': button => { setTab('tickets'); setTimeout(() => document.getElementById(`ticket-${button.dataset.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); },
+    'open-ticket': button => {
+      const ticket = DATA.tickets.find(entry => entry.id === button.dataset.id);
+      if (ticket && !datedContentUnlocked(ticket.dayDate)) { toast('Résolvez d’abord l’énigme associée à ce billet.'); return; }
+      setTab('tickets'); setTimeout(() => document.getElementById(`ticket-${button.dataset.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    },
     'show-qr': button => showQr(button.dataset.ticket, Number(button.dataset.holder)),
     'add-document': button => openDocumentForm(button.dataset.stayId || ''),
     'open-document': button => openDocument(button.dataset.id),
@@ -513,9 +534,10 @@ window.Via = (() => {
     renderToday(); renderTickets();
     api.maps?.renderDayTabs(); api.maps?.renderLists();
     api.guide?.render();
+    api.enigmes?.updateNav(); api.enigmes?.decorateDayChips();
   }
   function init() {
-    renderAll(); loadDocuments(); api.maps?.loadZtl();
+    renderAll(); loadDocuments(); api.maps?.loadZtl(); api.enigmes?.start();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
 
