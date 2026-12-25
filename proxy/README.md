@@ -37,7 +37,9 @@ Le nom du Worker est dans `wrangler.toml`. Modifier `ALLOWED_ORIGIN` si le domai
 
 Après le déploiement, copier l’URL HTTPS du Worker dans la propriété non sensible `googleProxyUrl` de `../config.js`, par exemple sous la forme `https://via-google-proxy.compte.workers.dev`, puis publier ce seul changement d’URL. **Ne jamais copier la clé dans cette propriété.**
 
-Dans Via, utiliser ensuite **Réessayer** sur le trajet et **Actualiser la sélection** sur les restaurants. Les réponses sont mises en cache dix minutes pour les routes et six heures pour les restaurants.
+Dans Via, utiliser ensuite **Réessayer** sur le trajet et **Actualiser la sélection** sur les restaurants. Les réponses sont mises en cache dix minutes pour les routes et six heures pour les restaurants sous `via.restaurants.v5`.
+
+La recherche Places cible les restaurants **italiens, traditionnels, typiques et locaux**. Avant le tri et la limite à trois résultats, le Worker exige un indice italien/local dans le nom, le type affiché ou les types Google. Il exclut le fast-food, les cuisines étrangères et les libellés génériques sans indice pertinent ; une exclusion explicite prime sur un indice italien. Le navigateur répète ce contrôle et le secours éditorial local complète les résultats si nécessaire.
 
 ## Sécurité et limites
 
@@ -52,4 +54,4 @@ Dans Via, utiliser ensuite **Réessayer** sur le trajet et **Actualiser la séle
 node --test proxy/worker.test.mjs
 ```
 
-Les tests simulent Google avec une valeur factice et vérifient notamment l’ordre des étapes, l’adresse exacte de Meylan, le choix de la distance minimale, les filtres Places, CORS et l’absence de secret dans les réponses.
+Les tests simulent Google avec une valeur factice et vérifient notamment l’ordre des étapes, l’adresse exacte de Meylan, le choix de la distance minimale, les filtres Places italiens/locaux et les exclusions fast-food/chinois/sushi/libanais/grec/français, CORS et l’absence de secret dans les réponses.

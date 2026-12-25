@@ -1,6 +1,27 @@
 /* Relais Cloudflare Worker : la clé Google reste dans un secret serveur, jamais dans la réponse. */
 const MAX_BODY_BYTES = 24 * 1024;
 const PRICE_RANK = { INEXPENSIVE: 0, MODERATE: 1 };
+const LOCAL_TERMS = [
+  'italian', 'italien', 'italienne', 'italiens', 'italiennes', 'italian restaurant', 'restaurant italien',
+  'pizza', 'pizzeria', 'pizza restaurant', 'trattoria', 'osteria', 'ristorante', 'locanda', 'taverna',
+  'enoteca', 'vineria', 'cucina', 'cucina italiana', 'cucina tradizionale', 'cuisine italienne',
+  'cuisine traditionnelle', 'cuisine locale', 'cuisine regionale', 'traditionnel', 'traditionnelle',
+  'traditional', 'typique', 'local', 'locale', 'locaux', 'regional', 'regionale', 'auberge',
+  'focacceria', 'fraschetta', 'piadineria', 'forno', 'pasta', 'sfoglia', 'toscane', 'toscan',
+  'piemont', 'piemontais', 'ligurie', 'ligure', 'emilie romagne', 'romaine', 'napolitaine',
+  'sicilienne', 'sarde', 'venitienne', 'venezia'
+];
+const EXCLUDED_TERMS = [
+  'fast food', 'fastfood', 'burger', 'hamburger', 'mcdonald', 'burger king', 'kfc', 'subway',
+  'five guys', 'wagamama', 'fish and chips', 'sushi', 'japanese', 'japonais', 'japonaise',
+  'chinese', 'chinois', 'chinoise', 'asian', 'asiatique', 'lebanese', 'libanais', 'libanaise',
+  'greek', 'grec', 'grecque', 'indian', 'indien', 'indienne', 'mexican', 'mexicain', 'mexicaine',
+  'thai', 'thailandaise', 'vietnamese', 'vietnamien', 'vietnamienne', 'korean', 'coreen', 'coreenne',
+  'turkish', 'turc', 'turque', 'kebab', 'french', 'francais', 'francaise', 'spanish', 'espagnol',
+  'espagnole', 'american', 'americain', 'americaine', 'brazilian', 'bresilien', 'bresilienne',
+  'middle eastern', 'moyen orient', 'oriental', 'orientale', 'poke', 'ramen', 'noodle', 'curry',
+  'tacos', 'burrito'
+];
 const RATE_MINUTE_LIMIT = 12;
 const RATE_HOUR_LIMIT = 72;
 
@@ -155,6 +176,21 @@ async function routes(payload, env) {
 }
 function placeName(value) { return typeof value === 'object' && value ? String(value.text || '') : String(value || ''); }
 function priceLevel(value) { return String(value || '').replace(/^PRICE_LEVEL_/, ''); }
+function filterText(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function hasTerm(text, terms) {
+  const padded = ` ${text} `;
+  return terms.some(term => padded.includes(` ${term} `));
+}
+function cuisineText(place) {
+  const types = Array.isArray(place.types) ? place.types : [];
+  return filterText([place.name, place.type, place.primaryTypeDisplayName, ...types].join(' '));
+}
+function isLocalItalianRestaurant(place) {
+  const text = cuisineText(place);
+  return !hasTerm(text, EXCLUDED_TERMS) && hasTerm(text, LOCAL_TERMS);
+}
 async function places(payload, env) {
   const city = String(payload.city || '').trim();
   const latitude = coordinate(payload.lat, -90, 90);
@@ -167,10 +203,10 @@ async function places(payload, env) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName'
+      'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.types'
     },
     body: JSON.stringify({
-      textQuery: `restaurants à ${city}`,
+      textQuery: `restaurants italiens, traditionnels, typiques et locaux à ${city}`,
       includedType: 'restaurant',
       strictTypeFiltering: true,
       minRating: 4.5,
@@ -182,17 +218,18 @@ async function places(payload, env) {
     })
   });
   const results = (Array.isArray(data.places) ? data.places : []).filter(place =>
-    Number(place.rating) >= 4.5 && ['INEXPENSIVE', 'MODERATE'].includes(priceLevel(place.priceLevel)) && place.businessStatus !== 'CLOSED_PERMANENTLY'
+    place && Number(place.rating) >= 4.5 && ['INEXPENSIVE', 'MODERATE'].includes(priceLevel(place.priceLevel)) && place.businessStatus !== 'CLOSED_PERMANENTLY'
   ).map(place => ({
     name: placeName(place.displayName),
     rating: Number(place.rating),
     type: placeName(place.primaryTypeDisplayName) || 'Restaurant',
+    types: Array.isArray(place.types) ? place.types.map(String) : [],
     address: String(place.formattedAddress || city),
     priceLevel: priceLevel(place.priceLevel),
     reviews: Number(place.userRatingCount) || 0,
     mapsUrl: String(place.googleMapsUri || place.googleMapsURI || ''),
     live: true
-  })).filter(place => place.name).sort((a, b) => b.rating - a.rating || PRICE_RANK[a.priceLevel] - PRICE_RANK[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
+  })).filter(place => place.name && isLocalItalianRestaurant(place)).sort((a, b) => b.rating - a.rating || PRICE_RANK[a.priceLevel] - PRICE_RANK[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
   return { places: results };
 }
 

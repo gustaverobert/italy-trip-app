@@ -310,7 +310,7 @@ window.Via = (() => {
   }
   function restaurantsMarkup(day, city) {
     const content = api.restaurants?.markup(city) || '<div class="card empty">Chargement des bonnes adresses…</div>';
-    return `<section class="content-section"><div class="section-heading"><h2>Restaurants · bons plans</h2><span class="section-meta">3 adresses · ≥ 4,5 ★</span></div>${exploreChips(day, city)}<div id="restaurantResults" data-city="${esc(city)}">${content}</div></section>`;
+    return `<section class="content-section"><div class="section-heading"><h2>Restaurants · bons plans</h2><span class="section-meta">3 adresses · cuisine locale</span></div>${exploreChips(day, city)}<div id="restaurantResults" data-city="${esc(city)}">${content}</div></section>`;
   }
   function parkingMarkup() {
     const parking = state.currentParking;

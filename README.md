@@ -30,7 +30,8 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 - Verrou anti-spoiler : programme et suggestions masqués jusqu’à la résolution de l’énigme par le profil actif.
 - Compteur **JOUR x / 6** sans date répétée ; la date reste dans le contenu du jour.
 - Programme par journée, météo horaire Open-Meteo à la demande, prochain trajet et stationnement GPS/manuel.
-- Trois incontournables et trois restaurants de secours par ville étape, sauf à Meylan qui est uniquement le lieu d’arrivée final.
+- Trois incontournables et trois restaurants par ville étape, sauf à Meylan qui est uniquement le lieu d’arrivée final.
+- Restaurants limités aux adresses **italiennes, traditionnelles et locales** : osterias, trattorias, pizzerias, auberges, cuisines régionales, etc. La double validation Worker/navigateur exclut fast-food, cuisines chinoise, japonaise/sushi, libanaise, grecque et autres cuisines étrangères, ainsi que les libellés génériques sans indice italien ou local. Une exclusion explicite prime sur un indice italien ; le secours éditorial local complète les résultats si nécessaire.
 - Itinéraire complet dans l’ordre prévu, avec distance minimale et trafic lorsque le relais privé est configuré. Bouton Waze vers la prochaine destination ; les autres arrêts restent à ajouter manuellement dans Waze.
 - Logement ou adresse d’arrivée finale, sans ancien bloc Budget express.
 
@@ -39,7 +40,7 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 - Quatre QR originaux hors ligne : deux Brunelleschi Pass et deux Cappelle Medicee, avec les alertes de cohérence des PDF.
 - **Aucun prix par personne ou prix total** dans les billets ; les anciennes valeurs ont aussi été retirées de `data.js`.
 - Billets et hébergements datés révélés progressivement par les énigmes.
-- Hébergements affichés avec adresses et liens officiels. Le bouton **Maps** ouvre uniquement leur localisation dans Google Maps, sans position d’origine ni calcul d’itinéraire. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
+- Hébergements affichés avec adresses et liens officiels. Le bouton **Maps** ouvre uniquement leur localisation dans Google Maps, sans position d’origine ni calcul d’itinéraire. Son libellé est rapproché à **4 px de l’épingle**. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
 - « Mes documents » conserve les documents véhicule, identité, transport et autres. Le formulaire ne propose plus les types réservation/auto-enregistrement ni le champ code. Les anciens enregistrements IndexedDB ne sont pas effacés automatiquement.
 
 ### 3. Carte
@@ -115,6 +116,8 @@ Tests réels du 25 décembre 2026 :
 - La Dimora del Viandante → adresse exacte de Meylan : **290,353 km**, route `SHORTER_DISTANCE` avec trafic ;
 - Places Florence : **Osteria San Simone 4,9**, **Locanda de' Medici 4,9** et **Trattoria del Pennello 4,8**, avec tarifs et liens.
 
+Tests Places réels du 26 décembre 2026 après ciblage italien/local : **trois adresses éligibles dans chacune des sept villes étapes** (San Salvatore Monferrato, Asti, Bologne, Florence, Pise, Lucques et Gênes). Les résultats comprenaient notamment des trattorias, osterias, pizzerias et cuisines toscanes/italiennes.
+
 Dans Via, les boutons **Réessayer** et **Actualiser la sélection** relancent les appels. Les distances et notes évoluent avec le trafic et les avis Google.
 
 Le Worker valide origine, méthode, JSON, taille, coordonnées et adresses. Il n’ajoute la clé que côté serveur et ne la retourne jamais. **CORS n’est pas une authentification** : un Durable Object limite chaque IP à 12 requêtes par minute et 72 par heure, avec une empreinte SHA-256 au lieu de l’IP en clair. `RATE_LIMIT_REQUIRED=true` impose un refus si cette protection est absente. Des quotas, alertes Google Cloud et, contre les réseaux de bots, Cloudflare Access/App Check restent recommandés.
@@ -125,7 +128,7 @@ Si le relais est indisponible ou si Google refuse une requête :
 - les restaurants affichent le secours daté du 21 décembre 2026 ;
 - Waze et les liens Google Maps restent utilisables.
 
-Les routes sont mises en cache dix minutes et les restaurants six heures.
+Les routes sont mises en cache dix minutes et les restaurants six heures sous **`via.restaurants.v5`**, qui invalide les anciennes sélections non filtrées.
 
 ## Publier et installer sur iPhone
 
@@ -133,7 +136,7 @@ Les routes sont mises en cache dix minutes et les restaurants six heures.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.1.0`.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.2.0`.
 
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
@@ -163,7 +166,7 @@ puzzles.js / enigmes.js    Jeux, profils, scores et verrou anti-spoiler
 map.js                     Leaflet/OpenStreetMap, GPS et calques
 google.js                  Client du relais privé, sans clé
 routing.js                 Distance minimale et trafic via relais
-restaurants.js             Filtres Places et secours daté
+restaurants.js             Filtres Places italiens/locaux et secours daté
 guide.js                   Guide, wishlist, notes et photos
 translate.js               MyMemory et OCR Tesseract contrôlé
 config.js                  URL publique du relais, sans secret ni prénom
@@ -180,6 +183,7 @@ data/                      ZTL, sources et licences
 - Syntaxe `node --check` de tous les modules et du Worker.
 - Six tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, limitation de débit, erreurs sanitaires et absence de secret dans les réponses.
 - Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
+- Tests Chrome mobile V5.2 : exclusion simulée du fast-food et des cuisines chinoise, sushi, libanaise, grecque et française, rejet des libellés génériques, trois cartes filtrées avant classement, ancien cache restaurant invalidé, persistance hors ligne et écart **Maps/épingle de 4 px** mesuré à 320 et 390 px ; cache v5.2.0 validé.
 - Tests Chrome mobile V5.1 : carnet déplacé dans Souvenirs entre wishlist et photos, verrou anti-spoiler et persistance hors ligne conservés, largeurs géométriques des cinq icônes identiques à la référence Étape du jour (**16,50 px à 390 px et 15 px à 320 px**), cache v5.1.0 validé.
 - Tests Chrome mobile V5 : six compteurs sans date répétée, aucun prix dans les billets, quatre localisations Maps sans itinéraire, adresse unique pour chaque repère des six jours, cinq onglets à 320/390 px, Guide terminé par Italien de survie, Souvenirs avec wishlist/photos et persistance hors ligne du cache v5.0.0, des notes, de la wishlist, d’une photo et des quatre QR.
 - Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, « bonjour » initial en minuscules, saisie puis modification Gustave → Chloé, styles identiques, persistance sans nouvelle demande, suppressions demandées, trois photos, partage de fichiers simulé et persistance hors ligne.

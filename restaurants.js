@@ -1,21 +1,60 @@
-/* Via — trois restaurants notés au moins 4,5/5, avec sélection Google Places et secours documenté. */
+/* Via — trois restaurants italiens ou locaux notés au moins 4,5/5, avec secours documenté. */
 (() => {
   'use strict';
   const V = window.Via;
   const { esc, icon } = V;
-  const CACHE_KEY = 'via.restaurants.v4';
+  const CACHE_KEY = 'via.restaurants.v5';
   const CACHE_DURATION = 6 * 60 * 60 * 1000;
   const cache = V.readStore(CACHE_KEY, {});
   const errors = {};
   const pending = new Set();
   const PRICE_LABELS = { FREE: 'Gratuit', INEXPENSIVE: '€', MODERATE: '€€' };
+  const LOCAL_TERMS = [
+    'italian', 'italien', 'italienne', 'italiens', 'italiennes', 'italian restaurant', 'restaurant italien',
+    'pizza', 'pizzeria', 'pizza restaurant', 'trattoria', 'osteria', 'ristorante', 'locanda', 'taverna',
+    'enoteca', 'vineria', 'cucina', 'cucina italiana', 'cucina tradizionale', 'cuisine italienne',
+    'cuisine traditionnelle', 'cuisine locale', 'cuisine regionale', 'traditionnel', 'traditionnelle',
+    'traditional', 'typique', 'local', 'locale', 'locaux', 'regional', 'regionale', 'auberge',
+    'focacceria', 'fraschetta', 'piadineria', 'forno', 'pasta', 'sfoglia', 'toscane', 'toscan',
+    'piemont', 'piemontais', 'ligurie', 'ligure', 'emilie romagne', 'romaine', 'napolitaine',
+    'sicilienne', 'sarde', 'venitienne', 'venezia'
+  ];
+  const EXCLUDED_TERMS = [
+    'fast food', 'fastfood', 'burger', 'hamburger', 'mcdonald', 'burger king', 'kfc', 'subway',
+    'five guys', 'wagamama', 'fish and chips', 'sushi', 'japanese', 'japonais', 'japonaise',
+    'chinese', 'chinois', 'chinoise', 'asian', 'asiatique', 'lebanese', 'libanais', 'libanaise',
+    'greek', 'grec', 'grecque', 'indian', 'indien', 'indienne', 'mexican', 'mexicain', 'mexicaine',
+    'thai', 'thailandaise', 'vietnamese', 'vietnamien', 'vietnamienne', 'korean', 'coreen', 'coreenne',
+    'turkish', 'turc', 'turque', 'kebab', 'french', 'francais', 'francaise', 'spanish', 'espagnol',
+    'espagnole', 'american', 'americain', 'americaine', 'brazilian', 'bresilien', 'bresilienne',
+    'middle eastern', 'moyen orient', 'oriental', 'orientale', 'poke', 'ramen', 'noodle', 'curry',
+    'tacos', 'burrito'
+  ];
+
+  function filterText(value) {
+    return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function hasTerm(text, terms) {
+    const padded = ` ${text} `;
+    return terms.some(term => padded.includes(` ${term} `));
+  }
+  function cuisineText(place) {
+    const types = Array.isArray(place.types) ? place.types : [];
+    return filterText([place.name, place.type, place.primaryTypeDisplayName, ...types].join(' '));
+  }
+  function hasExcludedCuisine(place) { return hasTerm(cuisineText(place), EXCLUDED_TERMS); }
+  function hasLocalItalianEvidence(place) { return hasTerm(cuisineText(place), LOCAL_TERMS); }
+  function isLocalItalianRestaurant(place) { return !hasExcludedCuisine(place) && hasLocalItalianEvidence(place); }
+  function isSelectableRestaurant(place) {
+    return !hasExcludedCuisine(place) && (place.curated === true || hasLocalItalianEvidence(place));
+  }
 
   function mapsUrl(name, address, city) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${address} ${city}`)}`;
   }
   function fallbackPlaces(city) {
     return (V.DATA.restaurantFallback[city] || []).slice(0, 3).map(place => ({
-      ...place, priceLevel: '', mapsUrl: mapsUrl(place.name, place.address, city), live: false
+      ...place, priceLevel: '', mapsUrl: mapsUrl(place.name, place.address, city), live: false, curated: true
     }));
   }
   function fallbackRecord(city) {
@@ -27,15 +66,17 @@
   }
   function sourceMarkup(record, city) {
     let text;
-    if (record.mode === 'live') text = `Google Places via relais privé · note ≥ 4,5 et tarif €/€€ · actualisé ${V.formatDateTime(record.savedAt)}`;
-    else if (record.mode === 'partial') text = `Résultats Google Places via relais privé, complétés par la sélection de secours · actualisé ${V.formatDateTime(record.savedAt)}`;
-    else text = `Secours : recherche Google Maps « restaurants pas chers », notes relevées le ${V.DATA.restaurantFallbackVerifiedAt} · à revérifier`;
-    const ranking = record.mode === 'fallback' ? 'Sélection éditoriale parmi les résultats petit budget' : 'Classement par note, tarif et nombre d’avis';
+    if (record.mode === 'live') text = `Google Places via relais privé · cuisine italienne ou locale uniquement · note ≥ 4,5 et tarif €/€€ · actualisé ${V.formatDateTime(record.savedAt)}`;
+    else if (record.mode === 'partial') text = `Résultats Google Places italiens ou locaux via relais privé, complétés par la sélection de secours · actualisé ${V.formatDateTime(record.savedAt)}`;
+    else text = `Secours local : recherche Google Maps « restaurants pas chers », notes relevées le ${V.DATA.restaurantFallbackVerifiedAt} · à revérifier`;
+    const ranking = record.mode === 'fallback' ? 'Sélection éditoriale locale parmi les résultats petit budget · fast-food et cuisines étrangères exclus' : 'Classement par note, tarif et nombre d’avis · fast-food, cuisines étrangères et libellés génériques sans indice italien ou local exclus';
     const attributions = (record.attributions || []).map(item => `<a href="${esc(item.providerURI)}" target="_blank" rel="noopener">${esc(item.provider)}</a>`).join(' · ');
     return `<p class="restaurant-source-note">${esc(text)}. ${esc(ranking)}. ${attributions ? `Sources : ${attributions}.` : ''}</p><button class="text-button" type="button" data-action="refresh-restaurants" data-city="${esc(city)}">Actualiser la sélection →</button>`;
   }
   function markup(city) {
-    const record = cache[city] || fallbackRecord(city);
+    const cached = cache[city];
+    const filteredPlaces = cached && Array.isArray(cached.places) ? cached.places.filter(isSelectableRestaurant).slice(0, 3) : [];
+    const record = cached && filteredPlaces.length ? { ...cached, places: filteredPlaces } : fallbackRecord(city);
     const error = errors[city];
     const notice = error ? `<div class="notice restaurant-notice"><strong>Actualisation sécurisée indisponible.</strong> ${esc(error.message)} La sélection de secours reste affichée.</div>` : '';
     return notice + cardsMarkup(record.places) + sourceMarkup(record, city);
@@ -66,17 +107,18 @@
     const allowedPrices = ['INEXPENSIVE', 'MODERATE'];
     const priceRank = { INEXPENSIVE: 0, MODERATE: 1 };
     const live = (response.places || []).filter(place =>
-      Number(place.rating) >= 4.5 && allowedPrices.includes(place.priceLevel)
+      place && Number(place.rating) >= 4.5 && allowedPrices.includes(place.priceLevel)
     ).map(place => ({
       name: place.name,
       rating: Number(place.rating),
-      type: place.type || 'Restaurant',
+      type: place.type || place.primaryTypeDisplayName || 'Restaurant',
+      types: Array.isArray(place.types) ? place.types.map(String) : [],
       address: place.address || city,
       priceLevel: place.priceLevel,
       reviews: Number(place.reviews) || 0,
       mapsUrl: place.mapsUrl || mapsUrl(place.name, place.address || '', city),
       live: true
-    })).filter(place => place.name).sort((a, b) => b.rating - a.rating || priceRank[a.priceLevel] - priceRank[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
+    })).filter(place => place.name && isLocalItalianRestaurant(place)).sort((a, b) => b.rating - a.rating || priceRank[a.priceLevel] - priceRank[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
 
     const places = [...live];
     const names = new Set(places.map(place => nameKey(place.name)));
@@ -119,5 +161,5 @@
   }
 
   V.actions['refresh-restaurants'] = button => mount(button.dataset.city || V.getExploreCity(), true);
-  V.restaurants = { mount, markup, fetchPlaces, fallbackPlaces };
+  V.restaurants = { mount, markup, fetchPlaces, fallbackPlaces, isLocalItalianRestaurant, isSelectableRestaurant };
 })();

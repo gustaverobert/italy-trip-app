@@ -58,23 +58,33 @@ test('Routes conserve les étapes et choisit la distance minimale sans exposer l
   assert.equal(JSON.stringify(result).includes('unit-test-secret'), false);
 });
 
-test('Places filtre note, tarif et fermeture puis limite à trois', async t => {
+test('Places exige une cuisine italienne ou locale et exclut les autres cuisines', async t => {
   let upstreamBody;
+  let upstreamHeaders;
   mockGoogle(t, async (url, options) => {
     assert.equal(url, 'https://places.googleapis.com/v1/places:searchText');
     upstreamBody = JSON.parse(options.body);
+    upstreamHeaders = options.headers;
     const raw = [
-      ['Cheap A', 4.9, 'PRICE_LEVEL_INEXPENSIVE', 100, 'OPERATIONAL'],
-      ['Expensive B', 5.0, 'PRICE_LEVEL_EXPENSIVE', 900, 'OPERATIONAL'],
-      ['Low C', 4.4, 'PRICE_LEVEL_INEXPENSIVE', 800, 'OPERATIONAL'],
-      ['Closed D', 4.9, 'PRICE_LEVEL_INEXPENSIVE', 700, 'CLOSED_PERMANENTLY'],
-      ['Moderate E', 4.8, 'PRICE_LEVEL_MODERATE', 200, 'OPERATIONAL'],
-      ['Cheap F', 4.8, 'PRICE_LEVEL_INEXPENSIVE', 50, 'OPERATIONAL'],
-      ['Extra G', 4.7, 'PRICE_LEVEL_INEXPENSIVE', 500, 'OPERATIONAL']
+      { name: 'Osteria Cheap A', rating: 4.9, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 100, status: 'OPERATIONAL', type: 'Restaurant', types: ['restaurant', 'italian_restaurant'] },
+      { name: 'Trattoria Expensive B', rating: 5.0, priceLevel: 'PRICE_LEVEL_EXPENSIVE', reviews: 900, status: 'OPERATIONAL', type: 'Restaurant italien', types: ['italian_restaurant'] },
+      { name: 'Ristorante Low C', rating: 4.4, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 800, status: 'OPERATIONAL', type: 'Restaurant italien', types: ['italian_restaurant'] },
+      { name: 'Pizzeria Closed D', rating: 4.9, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 700, status: 'CLOSED_PERMANENTLY', type: 'Pizzeria', types: ['restaurant'] },
+      { name: 'Cucina Moderate E', rating: 4.8, priceLevel: 'PRICE_LEVEL_MODERATE', reviews: 200, status: 'OPERATIONAL', type: 'Cuisine traditionnelle', types: ['restaurant'] },
+      { name: 'Trattoria Extra G', rating: 4.7, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 500, status: 'OPERATIONAL', type: 'Restaurant', types: ['restaurant'] },
+      { name: 'Auberge Locale H', rating: 4.6, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 50, status: 'OPERATIONAL', type: 'Auberge locale', types: ['restaurant'] },
+      { name: 'Fast Food Royal', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant italien', types: ['italian_restaurant', 'fast_food_restaurant'] },
+      { name: 'Chinese Palace', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant', types: ['chinese_restaurant'] },
+      { name: 'Sushi Royal', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant italien', types: ['italian_restaurant'] },
+      { name: 'Beyrouth Libanais', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant', types: ['lebanese_restaurant'] },
+      { name: 'Athènes Grec', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant', types: ['greek_restaurant'] },
+      { name: 'Osteria Française', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Cuisine française', types: ['french_restaurant'] },
+      { name: 'Mystery Restaurant', rating: 5.0, priceLevel: 'PRICE_LEVEL_INEXPENSIVE', reviews: 1000, status: 'OPERATIONAL', type: 'Restaurant', types: ['restaurant'] }
     ];
-    return Response.json({ places: raw.map(([name, rating, priceLevel, reviews, status]) => ({
-      displayName: { text: name }, primaryTypeDisplayName: { text: 'Restaurant' }, rating, priceLevel,
-      userRatingCount: reviews, businessStatus: status, formattedAddress: 'Adresse test', googleMapsUri: 'https://www.google.com/maps/search/?api=1&query=Test'
+    return Response.json({ places: raw.map(place => ({
+      displayName: { text: place.name }, primaryTypeDisplayName: { text: place.type }, types: place.types,
+      rating: place.rating, priceLevel: place.priceLevel, userRatingCount: place.reviews,
+      businessStatus: place.status, formattedAddress: 'Adresse test', googleMapsUri: 'https://www.google.com/maps/search/?api=1&query=Test'
     })) });
   });
   const response = await worker.fetch(call('/api/places', { city: 'Florence', lat: 43.7731, lng: 11.2555, region: 'IT' }), env);
@@ -83,9 +93,12 @@ test('Places filtre note, tarif et fermeture puis limite à trois', async t => {
   assert.deepEqual(upstreamBody.priceLevels, ['PRICE_LEVEL_INEXPENSIVE', 'PRICE_LEVEL_MODERATE']);
   assert.equal(upstreamBody.strictTypeFiltering, true);
   assert.equal(upstreamBody.locationBias.circle.center.latitude, 43.7731);
+  assert.match(upstreamBody.textQuery, /italiens.*traditionnels.*locaux/);
+  assert.match(upstreamHeaders['X-Goog-FieldMask'], /places\.types/);
   const result = await response.json();
-  assert.deepEqual(result.places.map(place => place.name), ['Cheap A', 'Cheap F', 'Moderate E']);
-  assert.deepEqual(result.places.map(place => place.priceLevel), ['INEXPENSIVE', 'INEXPENSIVE', 'MODERATE']);
+  assert.deepEqual(result.places.map(place => place.name), ['Osteria Cheap A', 'Cucina Moderate E', 'Trattoria Extra G']);
+  assert.deepEqual(result.places.map(place => place.priceLevel), ['INEXPENSIVE', 'MODERATE', 'INEXPENSIVE']);
+  assert.equal(result.places.some(place => /Fast Food|Chinese|Sushi|Libanais|Grec|Française|Mystery/.test(place.name)), false);
   assert.equal(JSON.stringify(result).includes('unit-test-secret'), false);
 });
 
