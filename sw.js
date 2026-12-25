@@ -1,4 +1,4 @@
-const CACHE = 'via-shell-v4.0.0';
+const CACHE = 'via-shell-v4.1.0';
 const CORE = [
   './', './index.html', './styles.css', './config.js', './data.js', './puzzles.js', './app.js', './enigmes.js', './map.js',
   './google.js', './routing.js', './restaurants.js', './translate.js', './guide.js',

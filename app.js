@@ -4,6 +4,8 @@ window.Via = (() => {
 
   const DATA = window.VIA_DATA;
   const CONFIG = window.VIA_CONFIG || {};
+  const USER_NAME_KEY = 'via.userName.v1';
+  const USER_NAME_PROMPT_KEY = 'via.userNamePrompt.v1';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   const actions = {};
@@ -494,6 +496,7 @@ window.Via = (() => {
 
   Object.assign(actions, {
     tab: button => setTab(button.dataset.tab),
+    'edit-user-name': () => openUserNameForm(),
     'select-day': button => { state.dayIndex = Number(button.dataset.index); renderToday(); api.maps?.onDayChange(); },
     'select-explore-city': button => { const day = currentDay(); state.exploreCities[day.date] = button.dataset.city; save('via.exploreCities.v1', state.exploreCities); renderToday(); },
     'close-modal': closeModal,
@@ -531,6 +534,15 @@ window.Via = (() => {
     save('via.parkings.v2', state.parkings); save('via.currentParking.v2', state.currentParking);
     closeModal(); renderToday(); api.maps?.onDataChange(); toast('Voiture repérée sur cet appareil');
   };
+  forms.userNameForm = form => {
+    const name = normalizedUserName(new FormData(form).get('name'));
+    if (!name) { toast('Saisissez un prénom à afficher.'); return; }
+    save(USER_NAME_KEY, name);
+    save(USER_NAME_PROMPT_KEY, true);
+    updateGreeting();
+    closeModal();
+    toast(`Prénom enregistré · bonjour ${name}`);
+  };
   forms.documentForm = async form => {
     const data = new FormData(form); const file = data.get('file');
     if (file?.size > 12 * 1024 * 1024) { toast('Le fichier dépasse la limite de 12 Mo.'); return; }
@@ -550,14 +562,37 @@ window.Via = (() => {
     api.guide?.render();
     api.enigmes?.updateNav(); api.enigmes?.decorateDayChips();
   }
+  function normalizedUserName(value) {
+    return Array.from(String(value ?? '').trim().replace(/\s+/g, ' ')).slice(0, 30).join('');
+  }
+  function storedUserName() { return normalizedUserName(readStore(USER_NAME_KEY, '')); }
+  function suggestedUserName() {
+    const saved = storedUserName();
+    if (saved) return saved;
+    const store = readStore('via.enigmes.v1', {});
+    const active = Array.isArray(store.participants) ? store.participants.find(participant => participant.id === store.activeId) : null;
+    return normalizedUserName(active?.name || '');
+  }
   function updateGreeting() {
     const element = $('#userGreeting');
-    const name = String(CONFIG.userName || '').trim();
-    if (element) element.textContent = name ? `Bonjour ${name}` : 'Bonjour';
+    const name = storedUserName();
+    if (!element) return;
+    element.textContent = name ? `bonjour ${name}` : 'bonjour';
+    element.setAttribute('aria-label', name ? `bonjour ${name}. Modifier le prénom affiché` : 'Définir le prénom affiché dans la salutation');
+  }
+  function openUserNameForm() {
+    const current = storedUserName();
+    openModal(current ? 'Modifier votre prénom' : 'Bienvenue sur Via', `<form id="userNameForm"><div class="field"><label for="userNameInput">Quel prénom devons-nous afficher ?</label><input id="userNameInput" name="name" maxlength="30" autocomplete="given-name" value="${esc(suggestedUserName())}" placeholder="Ex. Gustave" required></div><p class="form-help">Il sert uniquement à afficher « bonjour … » dans l’en-tête et reste dans ce navigateur. Toucher la salutation permet de le modifier plus tard.</p><button class="button primary full" type="submit">Enregistrer mon prénom</button></form>`);
+    setTimeout(() => $('#userNameInput')?.focus({ preventScroll: true }), 60);
+  }
+  function maybePromptUserName() {
+    if (storedUserName() || readStore(USER_NAME_PROMPT_KEY, false)) return;
+    save(USER_NAME_PROMPT_KEY, true);
+    openUserNameForm();
   }
   function init() {
     updateGreeting();
-    renderAll(); loadDocuments(); api.maps?.loadZtl(); api.enigmes?.start();
+    renderAll(); loadDocuments(); api.maps?.loadZtl(); api.enigmes?.start(); maybePromptUserName();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
 
@@ -578,7 +613,7 @@ window.Via = (() => {
     formatDate, formatDateTime, currentDay, getPlace, getStay, getStopPlaces, getRoutePlaces, getExploreCities, getExploreCity, getCityPlace, getDayCities, getLegs,
     toast, copyText, openModal, closeModal, getPosition, openUrl, wazeUrl, directionsTo, setTab,
     renderToday, renderTickets, renderAll, refreshWeather, weatherIcon,
-    addPhotoRecord, deletePhotoRecord, updateGreeting
+    addPhotoRecord, deletePhotoRecord, updateGreeting, openUserNameForm
   };
   return api;
 })();

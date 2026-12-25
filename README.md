@@ -10,16 +10,18 @@ Aucun framework ni build n’est nécessaire. Le noyau, Leaflet, les photos, les
 
 - **Aucune clé Google n’est intégrée au navigateur ou à `config.js`.** La nouvelle clé fournie dans la conversation n’a été écrite dans aucun fichier du projet.
 - La carte interactive utilise **Leaflet 1.9.4 + OpenStreetMap**, servis sans clé Google. Les marqueurs, le GPS, les itinéraires dessinés et les polygones ZTL sont conservés.
-- Routes et Places passent exclusivement par un **relais Cloudflare Worker privé** (`proxy/worker.mjs`). La clé doit être enregistrée comme secret Cloudflare par le propriétaire du compte, jamais dans GitHub Pages.
-- `googleProxyUrl` est vide dans la version livrée : **le relais n’est pas encore déployé et aucune actualisation réelle avec la nouvelle clé n’est revendiquée**. Les distances ne sont pas inventées et les restaurants de secours datés restent visibles.
+- Routes et Places passent exclusivement par un **relais Cloudflare Worker privé** (`proxy/worker.mjs`). La clé est enregistrée comme secret Cloudflare, jamais dans GitHub Pages.
+- `googleProxyUrl` pointe vers **https://via-google-proxy.via-gustaverobert.workers.dev**. Le Worker, son Durable Object de limitation et le secret sont déployés sur le compte `via-gustaverobert`. Les appels Routes et Places réels ont été validés le 25 décembre 2026.
 - Une clé Google Maps JavaScript utilisée directement dans une PWA statique est forcément visible dans le navigateur. Le secret demandé et Google Maps JavaScript côté client sont donc incompatibles. Les liens Google Maps/Waze externes, eux, ne nécessitent aucune clé intégrée.
 - Retirer une clé du fichier actuel ne l’efface pas de l’historique Git. **Révoquer les anciennes clés publiques**, restreindre la clé serveur aux API nécessaires et configurer alertes/quotas de facturation. Renouveler toute clé qui a été exposée.
 
 Le scanner `scripts/check-secrets.cjs` analyse les fichiers suivis ou non ignorés sans afficher les valeurs trouvées. La GitHub Action `.github/workflows/security.yml` exécute ce contrôle, les tests du relais et les vérifications de syntaxe à chaque push/pull request. Les fichiers `.env`, `.pem`, `.key`, `config.local.js`, `secrets/` et `proxy/.dev.vars` sont exclus par `.gitignore`.
 
-## En-tête
+## En-tête dynamique
 
-La mention **« Bonjour Gustave »** apparaît en haut à droite, alignée avec `via.` et avec la même taille, couleur, graisse et famille de caractères. Modifier la propriété non sensible `userName` dans `config.js` si le prénom de l’utilisateur de l’iPhone change. Safari ne permet pas de lire automatiquement le nom du propriétaire de l’appareil.
+La salutation affiche **« bonjour »** en minuscules par défaut, alignée avec `via.` et avec la même taille, couleur, graisse et famille de caractères. Safari ne permet pas de lire automatiquement le nom du propriétaire de l’iPhone : à la première ouverture, Via demande donc le prénom à afficher. Il est enregistré séparément dans `via.userName.v1`, uniquement dans ce navigateur, et la salutation devient **« bonjour + prénom »**.
+
+Toucher la salutation permet de la modifier à tout moment. Elle est indépendante des profils des énigmes : changer de joueur ne change pas le propriétaire de l’appareil. Le profil actif peut seulement servir de suggestion dans le formulaire. Si la première demande est fermée sans réponse, « bonjour » reste affiché et la salutation demeure cliquable.
 
 ## Les quatre onglets
 
@@ -94,19 +96,21 @@ La mention **« Bonjour Gustave »** apparaît en haut à droite, alignée avec 
 - Vérification du changement de jour toutes les 30 secondes et au retour au premier plan.
 - **Limite :** masquage anti-spoiler dans l’interface, pas chiffrement. Les données du voyage restent dans le JavaScript public et les empreintes de réponses ne sont pas cryptographiques.
 
-## Activer réellement Routes et Places sans exposer la clé
+## Relais Routes et Places déployé
 
-Le mode d’emploi complet est dans [`proxy/README.md`](proxy/README.md). En résumé :
+Le Worker **https://via-google-proxy.via-gustaverobert.workers.dev** est déployé avec le secret `GOOGLE_MAPS_API_KEY` et l’URL est renseignée dans `config.js`. Le mode d’emploi pour une maintenance ou un nouveau déploiement reste dans [`proxy/README.md`](proxy/README.md). Ne jamais mettre la clé dans Git, dans `config.js` ou dans `wrangler.toml`.
 
-1. Activer Routes API et Places API (New) dans le projet Google Cloud associé à la clé serveur, avec facturation et restrictions d’API appropriées.
-2. Déployer `proxy/worker.mjs` sur son propre compte Cloudflare.
-3. Enregistrer la clé interactivement avec `npx wrangler@latest secret put GOOGLE_MAPS_API_KEY`. Ne jamais la mettre dans la commande, dans Git, dans `config.js` ou dans `wrangler.toml`.
-4. Copier uniquement l’URL HTTPS du Worker dans `googleProxyUrl` dans `config.js`, puis publier ce changement non sensible.
-5. Dans Via, utiliser **Réessayer** pour le trajet et **Actualiser la sélection** pour les restaurants.
+Tests réels du 25 décembre 2026 :
 
-Le Worker valide origine, méthode, JSON, taille, coordonnées et adresses. Il n’ajoute la clé que côté serveur et ne la retourne jamais. **CORS n’est pas une authentification** : pour une exposition durable, ajouter Cloudflare Access/App Check ou un contrôle de débit adapté, ainsi que des quotas et alertes Google Cloud.
+- Florence → Pise → Lucques → Gênes → La Dimora del Viandante : **404,306 km**, route `SHORTER_DISTANCE` avec trafic ;
+- La Dimora del Viandante → adresse exacte de Meylan : **290,353 km**, route `SHORTER_DISTANCE` avec trafic ;
+- Places Florence : **Osteria San Simone 4,9**, **Locanda de' Medici 4,9** et **Trattoria del Pennello 4,8**, avec tarifs et liens.
 
-Tant que ces étapes externes ne sont pas faites :
+Dans Via, les boutons **Réessayer** et **Actualiser la sélection** relancent les appels. Les distances et notes évoluent avec le trafic et les avis Google.
+
+Le Worker valide origine, méthode, JSON, taille, coordonnées et adresses. Il n’ajoute la clé que côté serveur et ne la retourne jamais. **CORS n’est pas une authentification** : un Durable Object limite chaque IP à 12 requêtes par minute et 72 par heure, avec une empreinte SHA-256 au lieu de l’IP en clair. `RATE_LIMIT_REQUIRED=true` impose un refus si cette protection est absente. Des quotas, alertes Google Cloud et, contre les réseaux de bots, Cloudflare Access/App Check restent recommandés.
+
+Si le relais est indisponible ou si Google refuse une requête :
 
 - le trajet affiche une explication et aucune distance inventée ;
 - les restaurants affichent le secours daté du 21 décembre 2026 ;
@@ -120,7 +124,7 @@ Les routes sont mises en cache dix minutes et les restaurants six heures.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v4.0.0`.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v4.1.0`.
 
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
@@ -153,7 +157,7 @@ routing.js                 Distance minimale et trafic via relais
 restaurants.js             Filtres Places et secours daté
 guide.js                   Guide, wishlist, notes et photos
 translate.js               MyMemory et OCR Tesseract contrôlé
-config.js                  Nom d’affichage et URL publique du relais, sans secret
+config.js                  URL publique du relais, sans secret ni prénom
 proxy/                     Worker privé, configuration et tests simulés
 scripts/check-secrets.cjs  Détection de clés dans les fichiers à committer
 vendor/leaflet/            Leaflet local, images et licence
@@ -165,9 +169,9 @@ data/                      ZTL, sources et licences
 ## Vérifications effectuées en local
 
 - Syntaxe `node --check` de tous les modules et du Worker.
-- Quatre tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, erreurs sanitaires et absence de secret dans les réponses.
+- Six tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, limitation de débit, erreurs sanitaires et absence de secret dans les réponses.
 - Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
-- Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, salutation aux styles identiques, suppressions demandées, trois photos, partage de fichiers simulé, suppression et persistance hors ligne.
+- Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, « bonjour » initial en minuscules, saisie puis modification Gustave → Chloé, styles identiques, persistance sans nouvelle demande, suppressions demandées, trois photos, partage de fichiers simulé et persistance hors ligne.
 - Nouveau parcours jour 5/jour 6, Gênes Flex, B&B final, départ de Portacomaro, adresse exacte de Meylan et absence de suggestions/appel Places pour Meylan.
 - Carte Leaflet avec tuiles simulées : marqueurs, GPS, polyligne, polygones ZTL et calques activables.
 - Relais frontend simulé : charges Routes/Places, choix 180 km, filtres et navigation Google avec adresse exacte.
@@ -175,4 +179,4 @@ data/                      ZTL, sources et licences
 - Affichage 320 et 390 px sans débordement horizontal.
 - Tests précédents toujours valides pour l’OCR réel à 95 % et MyMemory.
 
-**Restent à valider avec les services et l’appareil réels :** déploiement du Worker avec la vraie clé, appels Routes/Places réels et parcours « Enregistrer dans Photos / Chic & Gueux » sur un iPhone physique. Les tuiles publiques dépendent du réseau OpenStreetMap.
+**Reste à valider sur l’appareil réel :** le parcours « Enregistrer dans Photos / Chic & Gueux » sur un iPhone physique. Les appels publics Via et les tuiles OpenStreetMap sont revérifiés après chaque publication ; la surveillance des quotas Google Cloud demeure nécessaire.

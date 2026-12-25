@@ -1,9 +1,48 @@
 /* Relais Cloudflare Worker : la clé Google reste dans un secret serveur, jamais dans la réponse. */
 const MAX_BODY_BYTES = 24 * 1024;
 const PRICE_RANK = { INEXPENSIVE: 0, MODERATE: 1 };
+const RATE_MINUTE_LIMIT = 12;
+const RATE_HOUR_LIMIT = 72;
+
+export class RateLimiter {
+  constructor(context) { this.storage = context.storage; }
+  async fetch() {
+    const now = Date.now();
+    const minute = Math.floor(now / 60000);
+    const hour = Math.floor(now / 3600000);
+    const record = await this.storage.get('counters') || { minute: 0, hour: 0, minuteCount: 0, hourCount: 0 };
+    if (record.minute !== minute) { record.minute = minute; record.minuteCount = 0; }
+    if (record.hour !== hour) { record.hour = hour; record.hourCount = 0; }
+    record.minuteCount += 1;
+    record.hourCount += 1;
+    await this.storage.put('counters', record);
+    return Response.json({
+      success: record.minuteCount <= RATE_MINUTE_LIMIT && record.hourCount <= RATE_HOUR_LIMIT,
+      minuteCount: record.minuteCount,
+      hourCount: record.hourCount
+    });
+  }
+}
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
+}
+async function checkRateLimit(request, env) {
+  if (!env.RATE_LIMITER) {
+    if (env.RATE_LIMIT_REQUIRED === 'true') throw new HttpError(503, 'La limitation de débit n’est pas configurée sur le relais.');
+    return;
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`via-v4:${ip}`));
+  const key = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+  let response;
+  try {
+    const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key));
+    response = await stub.fetch('https://rate.limit/internal', { method: 'POST' });
+  } catch { throw new HttpError(503, 'La limitation de débit est momentanément indisponible.'); }
+  if (!response.ok) throw new HttpError(503, 'La limitation de débit est momentanément indisponible.');
+  const result = await response.json();
+  if (!result.success) throw new HttpError(429, 'Trop de requêtes. Réessayez dans une minute.');
 }
 function allowedOrigin(request, env) {
   const origin = request.headers.get('Origin') || '';
@@ -68,7 +107,8 @@ async function googleJson(url, env, options) {
   } catch { throw new HttpError(502, 'Le service Google est injoignable depuis le relais.'); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    console.error(`Google API HTTP ${response.status} sur ${new URL(url).hostname}`);
+    const detail = JSON.stringify(data?.error || data).replaceAll(env.GOOGLE_MAPS_API_KEY, '[masqué]').slice(0, 1200);
+    console.error(`Google API HTTP ${response.status} sur ${new URL(url).hostname} · ${detail}`);
     if ([401, 403].includes(response.status)) throw new HttpError(502, 'Google a refusé la requête côté serveur. Vérifiez les API, la facturation et les restrictions de la clé privée.');
     throw new HttpError(502, 'Le service Google est temporairement indisponible.');
   }
@@ -94,7 +134,6 @@ async function routes(payload, env) {
       routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
       requestedReferenceRoutes: ['SHORTER_DISTANCE'],
       optimizeWaypointOrder: false,
-      departureTime: new Date().toISOString(),
       languageCode: 'fr'
     })
   });
@@ -115,6 +154,7 @@ async function routes(payload, env) {
   };
 }
 function placeName(value) { return typeof value === 'object' && value ? String(value.text || '') : String(value || ''); }
+function priceLevel(value) { return String(value || '').replace(/^PRICE_LEVEL_/, ''); }
 async function places(payload, env) {
   const city = String(payload.city || '').trim();
   const latitude = coordinate(payload.lat, -90, 90);
@@ -127,14 +167,14 @@ async function places(payload, env) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsURI,places.businessStatus,places.primaryTypeDisplayName'
+      'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName'
     },
     body: JSON.stringify({
       textQuery: `restaurants à ${city}`,
       includedType: 'restaurant',
       strictTypeFiltering: true,
       minRating: 4.5,
-      priceLevels: ['INEXPENSIVE', 'MODERATE'],
+      priceLevels: ['PRICE_LEVEL_INEXPENSIVE', 'PRICE_LEVEL_MODERATE'],
       maxResultCount: 20,
       locationBias: { circle: { center: { latitude, longitude }, radius: 7000 } },
       languageCode: 'fr',
@@ -142,15 +182,15 @@ async function places(payload, env) {
     })
   });
   const results = (Array.isArray(data.places) ? data.places : []).filter(place =>
-    Number(place.rating) >= 4.5 && ['INEXPENSIVE', 'MODERATE'].includes(place.priceLevel) && place.businessStatus !== 'CLOSED_PERMANENTLY'
+    Number(place.rating) >= 4.5 && ['INEXPENSIVE', 'MODERATE'].includes(priceLevel(place.priceLevel)) && place.businessStatus !== 'CLOSED_PERMANENTLY'
   ).map(place => ({
     name: placeName(place.displayName),
     rating: Number(place.rating),
     type: placeName(place.primaryTypeDisplayName) || 'Restaurant',
     address: String(place.formattedAddress || city),
-    priceLevel: place.priceLevel,
+    priceLevel: priceLevel(place.priceLevel),
     reviews: Number(place.userRatingCount) || 0,
-    mapsUrl: String(place.googleMapsURI || ''),
+    mapsUrl: String(place.googleMapsUri || place.googleMapsURI || ''),
     live: true
   })).filter(place => place.name).sort((a, b) => b.rating - a.rating || PRICE_RANK[a.priceLevel] - PRICE_RANK[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
   return { places: results };
@@ -168,6 +208,7 @@ export default {
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
     if (!['/api/routes', '/api/places'].includes(path)) return json({ error: 'Route inconnue.' }, 404, origin);
     try {
+      await checkRateLimit(request, env);
       const payload = await readPayload(request);
       const result = path === '/api/routes' ? await routes(payload, env) : await places(payload, env);
       return json(result, 200, origin);

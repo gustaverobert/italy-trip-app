@@ -65,7 +65,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 800; letter-spacing: -1.5px;
 }
 .brand span { color: var(--coral); }
-.user-greeting { margin: 0 0 0 auto; color: var(--ink); font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -1.5px; text-align: right; white-space: nowrap; }
+.user-greeting { margin: 0 0 0 auto; padding: 3px 0; border: 0; background: transparent; color: var(--ink); font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -1.5px; text-align: right; white-space: nowrap; }
 .icon-button {
   width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center;
   border: 1px solid var(--line); border-radius: 14px; background: var(--white); color: var(--green);
