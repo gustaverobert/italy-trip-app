@@ -54,14 +54,16 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 ### 4. Guide
 
 - Riposo, ZTL, fêtes, urgences et traduction italien → français avec photo OCR et contrôle qualité.
-- **Carnet & moments forts** filtré selon les étapes déverrouillées. Le bouton **＋ Note** a été supprimé ; **Ajouter un souvenir** reste disponible.
 - L’onglet se termine par **Italien de survie**, disponible hors ligne.
 
 ### 5. Souvenirs
 
 - **Ma wishlist** avec filtres par ville et par type, filtrée selon les étapes déverrouillées.
+- **Carnet & moments forts**, déplacé depuis le Guide et filtré selon les étapes déverrouillées. Le bouton **＋ Note** reste supprimé ; **Ajouter un souvenir** est disponible ici.
 - **Photos & album partagé** : appareil photo arrière, sélection multiple, copie IndexedDB et partage natif iOS.
 - Les blocs **Checklist à partager** et **Sources & confidentialité** restent supprimés. Les attributions et licences sont documentées dans `data/SOURCES.md` et `vendor/leaflet/LICENSE`.
+
+Les cinq pictogrammes de navigation ont une **largeur visible identique**, calibrée sur **Étape du jour** : 18 unités sur 24, soit 16,50 px à 390 px et 15 px à 320 px.
 
 ## Dernières étapes du voyage
 
@@ -131,7 +133,7 @@ Les routes sont mises en cache dix minutes et les restaurants six heures.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.0.0`.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.1.0`.
 
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
@@ -178,6 +180,7 @@ data/                      ZTL, sources et licences
 - Syntaxe `node --check` de tous les modules et du Worker.
 - Six tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, limitation de débit, erreurs sanitaires et absence de secret dans les réponses.
 - Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
+- Tests Chrome mobile V5.1 : carnet déplacé dans Souvenirs entre wishlist et photos, verrou anti-spoiler et persistance hors ligne conservés, largeurs géométriques des cinq icônes identiques à la référence Étape du jour (**16,50 px à 390 px et 15 px à 320 px**), cache v5.1.0 validé.
 - Tests Chrome mobile V5 : six compteurs sans date répétée, aucun prix dans les billets, quatre localisations Maps sans itinéraire, adresse unique pour chaque repère des six jours, cinq onglets à 320/390 px, Guide terminé par Italien de survie, Souvenirs avec wishlist/photos et persistance hors ligne du cache v5.0.0, des notes, de la wishlist, d’une photo et des quatre QR.
 - Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, « bonjour » initial en minuscules, saisie puis modification Gustave → Chloé, styles identiques, persistance sans nouvelle demande, suppressions demandées, trois photos, partage de fichiers simulé et persistance hors ligne.
 - Nouveau parcours jour 5/jour 6, Gênes Flex, B&B final, départ de Portacomaro, adresse exacte de Meylan et absence de suggestions/appel Places pour Meylan.

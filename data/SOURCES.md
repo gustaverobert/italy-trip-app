@@ -108,7 +108,7 @@ Numéros affichés : 112 (urgence européenne), 118 (secours médical), 115 (pom
 
 - Les six configurations sont dans `puzzles.js` ; les cinq formats et la variante du sixième jour sont jouables hors ligne avec leurs images locales. Les réponses acceptées sont comparées après normalisation à des empreintes FNV-1a non cryptographiques, afin d’éviter une divulgation immédiate dans l’interface.
 - Les profils, pièces du puzzle, indices, tentatives et scores sont stockés dans `localStorage` sous `via.enigmes.v1`. Il n’y a aucune synchronisation entre appareils.
-- Le verrou filtre l’interface des onglets Étape du jour, Billets, Carte, Guide et la wishlist de Souvenirs. Les documents personnels, les urgences, la traduction et les photos locales restent accessibles. **Ce n’est pas une protection cryptographique** : le code source public contient les données du voyage et une personne technique peut les consulter. Le mode est conçu pour éviter les spoilers pendant le jeu, pas pour protéger des secrets.
+- Le verrou filtre l’interface des onglets Étape du jour, Billets, Carte, Guide ainsi que la wishlist et le carnet de Souvenirs. Les documents personnels, les urgences, la traduction et les photos locales restent accessibles. **Ce n’est pas une protection cryptographique** : le code source public contient les données du voyage et une personne technique peut les consulter. Le mode est conçu pour éviter les spoilers pendant le jeu, pas pour protéger des secrets.
 
 ## 9. Stockage local et confidentialité
 

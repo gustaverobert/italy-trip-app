@@ -86,8 +86,8 @@
       <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button></section>`;
   }
   function render() {
-    V.$('#guideContent').innerHTML = infoSection() + notesSection() + glossarySection();
-    V.$('#memoriesContent').innerHTML = wishlistSection() + `<section class="content-section memories-photos-section">${photosSection()}</section>`;
+    V.$('#guideContent').innerHTML = infoSection() + glossarySection();
+    V.$('#memoriesContent').innerHTML = wishlistSection() + notesSection() + `<section class="content-section memories-photos-section">${photosSection()}</section>`;
     syncPhotoUrls();
   }
 
