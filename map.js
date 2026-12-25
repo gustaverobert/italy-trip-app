@@ -78,7 +78,9 @@
     $('#mapPlaceCount').textContent = `${places.length} affiché${places.length > 1 ? 's' : ''}`;
     $('#mapPlaces').innerHTML = places.length ? places.map(place => {
       const glyph = placeIcon(place);
-      return `<div class="place-row"><span class="place-icon small ${glyph.className}">${icon(glyph.name)}</span><div class="place-copy"><h3>${esc(place.name)}</h3><p>${esc(place.subtitle || place.address || place.city)}${place.kind === 'itinerary' ? `<br>${esc(place.address)}` : ''}${place.locationNote ? `<br><span class="map-precision">${esc(place.locationNote)}</span>` : ''}</p></div><div class="place-actions">${hasCoordinates(place) ? `<button class="icon-button soft" type="button" data-action="focus-place" data-key="${esc(place.key)}" aria-label="Voir ${esc(place.name)} sur la carte">${icon('map')}</button>` : ''}<button class="icon-button soft" type="button" data-action="directions-registry" data-key="${esc(place.key)}" aria-label="Itinéraire vers ${esc(place.name)}">${icon('navigation')}</button></div></div>`;
+      const primary = place.subtitle || place.address || place.city;
+      const secondary = place.kind === 'itinerary' && place.subtitle && place.address && place.subtitle !== place.address ? place.address : '';
+      return `<div class="place-row"><span class="place-icon small ${glyph.className}">${icon(glyph.name)}</span><div class="place-copy"><h3>${esc(place.name)}</h3><p>${esc(primary)}${secondary ? `<br>${esc(secondary)}` : ''}${place.locationNote ? `<br><span class="map-precision">${esc(place.locationNote)}</span>` : ''}</p></div><div class="place-actions">${hasCoordinates(place) ? `<button class="icon-button soft" type="button" data-action="focus-place" data-key="${esc(place.key)}" aria-label="Voir ${esc(place.name)} sur la carte">${icon('map')}</button>` : ''}<button class="icon-button soft" type="button" data-action="directions-registry" data-key="${esc(place.key)}" aria-label="Itinéraire vers ${esc(place.name)}">${icon('navigation')}</button></div></div>`;
     }).join('') : '<div class="empty">Aucun repère dans les calques sélectionnés pour cette journée.</div>';
   }
   function renderZtlList() {

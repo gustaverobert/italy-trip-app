@@ -1,4 +1,4 @@
-/* Via — guide pratique, wishlist, carnet de notes et photos locales. */
+/* Via — guide pratique, carnet de notes, wishlist et photos locales. */
 (() => {
   'use strict';
   const V = window.Via;
@@ -59,7 +59,7 @@
   function photosSection() {
     const photos = [...state.photos].sort((a, b) => b.createdAt - a.createdAt);
     return `<div class="memory-photos">
-      <div class="section-heading"><h3>Photos & album partagé</h3><span class="section-meta">Copie dans Via</span></div>
+      <div class="section-heading"><h2>Photos & album partagé</h2><span class="section-meta">Copie dans Via</span></div>
       <div class="card card-padded photo-capture-card">
         <input class="camera-input" id="memoryCamera" type="file" accept="image/*" capture="environment" aria-label="Prendre une photo avec l’appareil photo arrière">
         <label class="button primary full camera-label" for="memoryCamera">${icon('camera')} Prendre une photo</label>
@@ -77,17 +77,17 @@
     const visibleNotes = state.notes.filter(noteUnlocked);
     const lockedNotes = state.notes.length - visibleNotes.length;
     const notes = [...visibleNotes].sort((a, b) => Number(b.highlight) - Number(a.highlight) || b.createdAt - a.createdAt);
-    return `<section class="content-section"><div class="section-heading"><h2>Carnet & moments forts</h2><span><button class="text-button" type="button" data-action="share-notes">Partager</button> · <button class="text-button" type="button" data-action="add-note">＋ Note</button></span></div>
+    return `<section class="content-section"><div class="section-heading"><h2>Carnet & moments forts</h2><span><button class="text-button" type="button" data-action="share-notes">Partager</button></span></div>
       ${notes.length ? notes.map(note => {
         const day = DATA.days.find(entry => entry.date === note.dayDate);
         return `<article class="note-card${note.highlight ? ' highlight' : ''}"><div class="note-top"><h3>${esc(note.title)}</h3><div class="note-actions"><button class="delete-button${note.highlight ? ' active' : ''}" type="button" data-action="toggle-note" data-id="${esc(note.id)}" aria-label="${note.highlight ? 'Retirer des moments forts' : 'Ajouter aux moments forts'}">${icon('star')}</button><button class="delete-button" type="button" data-action="delete-note" data-id="${esc(note.id)}" aria-label="Supprimer ${esc(note.title)}">${icon('trash')}</button></div></div><p>${esc(note.text)}</p><div class="note-meta">${esc(day?.label || V.formatDate(note.dayDate))}${note.highlight ? ' · MOMENT FORT' : ''}</div></article>`;
       }).join('') : '<div class="card empty"><strong>Votre carnet est prêt</strong>Notez une adresse, une rencontre ou votre moment préféré du voyage.</div>'}
       ${lockedNotes ? `<div class="card empty locked-content">${icon('lock')}<strong>${lockedNotes} note${lockedNotes > 1 ? 's' : ''} masquée${lockedNotes > 1 ? 's' : ''}</strong>Résolvez les énigmes correspondantes pour les retrouver.</div>` : ''}
-      <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button>
-      ${photosSection()}</section>`;
+      <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button></section>`;
   }
   function render() {
-    V.$('#guideContent').innerHTML = infoSection() + glossarySection() + wishlistSection() + notesSection();
+    V.$('#guideContent').innerHTML = infoSection() + notesSection() + glossarySection();
+    V.$('#memoriesContent').innerHTML = wishlistSection() + `<section class="content-section memories-photos-section">${photosSection()}</section>`;
     syncPhotoUrls();
   }
 

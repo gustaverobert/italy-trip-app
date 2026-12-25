@@ -192,8 +192,14 @@ window.Via = (() => {
     openUrl(`https://www.google.com/maps/dir/?${params.toString()}`);
   }
 
+  function placeLocationUrl(place) {
+    const query = place && typeof place === 'object'
+      ? (place.navigationAddress || [place.name, place.address].filter(Boolean).join(', '))
+      : String(place || '');
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  }
   function setTab(tab) {
-    if (!['today', 'tickets', 'map', 'guide'].includes(tab)) return;
+    if (!['today', 'tickets', 'map', 'guide', 'memories'].includes(tab)) return;
     state.tab = tab;
     $$('.view').forEach(view => { view.hidden = view.dataset.view !== tab; });
     $$('.nav-button').forEach(button => {
@@ -204,7 +210,7 @@ window.Via = (() => {
     if (tab === 'today') renderToday();
     if (tab === 'tickets') renderTickets();
     if (tab === 'map' && api.maps) { api.maps.renderDayTabs(); api.maps.renderLists(); api.maps.onTab(); }
-    if (tab === 'guide' && api.guide) api.guide.render();
+    if ((tab === 'guide' || tab === 'memories') && api.guide) api.guide.render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -326,7 +332,7 @@ window.Via = (() => {
     $('#todayContent').innerHTML = `
       <div class="hero">
         <img class="hero-image" src="./assets/images/${esc(image)}.jpg" alt="${esc(destination?.city || day.title)}">
-        <div class="hero-top"><span class="hero-date">JOUR ${state.dayIndex + 1} / ${DATA.days.length} · ${esc(day.short).toUpperCase()}</span><button class="weather-pill" type="button" data-action="refresh-weather" aria-label="Actualiser la météo avec ma position">${icon(weatherIcon(weatherCode))}<span>${Number.isFinite(temperature) ? `${Math.round(temperature)}°` : 'Météo'}</span></button></div>
+        <div class="hero-top"><span class="hero-date">JOUR ${state.dayIndex + 1} / ${DATA.days.length}</span><button class="weather-pill" type="button" data-action="refresh-weather" aria-label="Actualiser la météo avec ma position">${icon(weatherIcon(weatherCode))}<span>${Number.isFinite(temperature) ? `${Math.round(temperature)}°` : 'Météo'}</span></button></div>
         <div class="hero-caption"><p class="eyebrow">${esc(formatDate(day.date)).toUpperCase()}</p><h2>${esc(day.title)}</h2><p>${esc(DATA.trip.dateRange)}</p></div>
       </div>
       <div class="today-sheet">
@@ -394,7 +400,7 @@ window.Via = (() => {
   }
   function ticketCardMarkup(ticket) {
     return `<article class="card ticket-card" id="ticket-${esc(ticket.id)}"><div class="ticket-head"><span class="place-icon">${icon('ticket')}</span><div class="ticket-heading"><h3>${esc(ticket.title)}</h3><p>${esc(ticket.subtitle)}</p></div></div>
-      <div class="ticket-facts"><span class="ticket-fact">${esc(ticket.date)}</span><span class="ticket-fact">${esc(ticket.time)}</span><span class="ticket-fact">${esc(ticket.price)}</span></div>
+      <div class="ticket-facts"><span class="ticket-fact">${esc(ticket.date)}</span><span class="ticket-fact">${esc(ticket.time)}</span></div>
       <div class="ticket-holders">${ticket.holders.map((holder, index) => `<div class="holder-card"><button class="qr-button" type="button" data-action="show-qr" data-ticket="${esc(ticket.id)}" data-holder="${index}" aria-label="Agrandir le QR code de ${esc(holder.name)}"><img src="${esc(holder.qrImage)}" alt="QR code de ${esc(holder.name)}" loading="lazy"></button><div class="holder-info"><h3>${esc(holder.name)}</h3><p>Réf. ${esc(holder.reference)}</p>${holder.booking ? `<p>Réservation ${esc(holder.booking)}</p>` : ''}<button class="text-button" type="button" data-action="show-qr" data-ticket="${esc(ticket.id)}" data-holder="${index}">Agrandir le QR code →</button></div></div>`).join('')}</div>
       <details class="ticket-details"><summary>Informations & références utiles</summary><div class="ticket-details-content"><p>${esc(ticket.validity)}</p><ul>${ticket.details.map(detail => `<li>${esc(detail)}</li>`).join('')}</ul><div class="reference-grid">${ticket.holders.map(holder => `<div class="reference-item"><small>Valeur décodée du QR · ${esc(holder.name)}</small><strong>${esc(holder.qrValue)}</strong></div>`).join('')}</div>${ticket.holders.filter(holder => holder.warning).map(holder => `<div class="notice">${esc(holder.warning)}</div>`).join('')}</div></details></article>`;
   }
@@ -409,7 +415,7 @@ window.Via = (() => {
     const lockedCount = DATA.stays.length - visibleStays.length;
     const rows = visibleStays.map(stay => {
       const place = getPlace(stay.placeId);
-      return `<div class="stay-row"><span class="place-icon small">${icon('bed')}</span><div class="stay-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div><div class="stay-actions">${stay.url ? `<button class="button ghost small" type="button" data-action="open-link" data-url="${esc(stay.url)}">Site ↗</button>` : ''}<button class="button ghost small" type="button" data-action="directions-place" data-place-id="${esc(place.id)}">GPS</button></div></div>`;
+      return `<div class="stay-row"><span class="place-icon small">${icon('bed')}</span><div class="stay-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div><div class="stay-actions">${stay.url ? `<button class="button ghost small" type="button" data-action="open-link" data-url="${esc(stay.url)}">Site ↗</button>` : ''}<button class="button ghost small" type="button" data-action="locate-place" data-place-id="${esc(place.id)}" aria-label="Localiser ${esc(place.name)} dans Google Maps">${icon('pin')} Maps</button></div></div>`;
     }).join('');
     return `${visibleStays.length ? `<div class="card list-card">${rows}</div>` : ''}${lockedContentMarkup(lockedCount, 'hébergement')}`;
   }
@@ -482,7 +488,7 @@ window.Via = (() => {
     if (photos.status === 'fulfilled') { state.photos = photos.value; state.photosError = false; }
     else { state.photos = []; state.photosError = true; }
     renderTickets();
-    if (state.tab === 'guide') api.guide?.render();
+    if (state.tab === 'guide' || state.tab === 'memories') api.guide?.render();
   }
   function addPhotoRecord(record) { return idbAdd(record, 'photos'); }
   function deletePhotoRecord(id) { return idbDelete(id, 'photos'); }
@@ -508,7 +514,7 @@ window.Via = (() => {
     'delete-parking': button => { if (!confirm('Supprimer ce repère de stationnement ?')) return; state.parkings = state.parkings.filter(parking => parking.id !== button.dataset.id); if (state.currentParking?.id === button.dataset.id) state.currentParking = null; save('via.parkings.v2', state.parkings); save('via.currentParking.v2', state.currentParking); renderToday(); api.maps?.onDataChange(); toast('Repère supprimé'); },
     'complete-leg': () => { const day = currentDay(); const legs = getLegs(day); state.legProgress[day.date] = Math.min((Number(state.legProgress[day.date]) || 0) + 1, legs.length); save('via.legProgress.v2', state.legProgress); renderToday(); },
     'reset-legs': () => { const day = currentDay(); state.legProgress[day.date] = 0; save('via.legProgress.v2', state.legProgress); renderToday(); },
-    'directions-place': button => { const place = getPlace(button.dataset.placeId); if (place) directionsTo(place); },
+    'locate-place': button => { const place = getPlace(button.dataset.placeId); if (place) openUrl(placeLocationUrl(place)); },
     'open-ticket': button => {
       const ticket = DATA.tickets.find(entry => entry.id === button.dataset.id);
       if (ticket && !datedContentUnlocked(ticket.dayDate)) { toast('Résolvez d’abord l’énigme associée à ce billet.'); return; }

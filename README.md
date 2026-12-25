@@ -6,14 +6,14 @@ PWA française pour iPhone, pensée comme un carnet de voyage italien. Interface
 
 Aucun framework ni build n’est nécessaire. Le noyau, Leaflet, les photos, les QR et les suggestions de secours sont servis localement.
 
-## Sécurité des clés — état volontaire de la version 4
+## Sécurité des clés — architecture actuelle
 
 - **Aucune clé Google n’est intégrée au navigateur ou à `config.js`.** La nouvelle clé fournie dans la conversation n’a été écrite dans aucun fichier du projet.
 - La carte interactive utilise **Leaflet 1.9.4 + OpenStreetMap**, servis sans clé Google. Les marqueurs, le GPS, les itinéraires dessinés et les polygones ZTL sont conservés.
 - Routes et Places passent exclusivement par un **relais Cloudflare Worker privé** (`proxy/worker.mjs`). La clé est enregistrée comme secret Cloudflare, jamais dans GitHub Pages.
 - `googleProxyUrl` pointe vers **https://via-google-proxy.via-gustaverobert.workers.dev**. Le Worker, son Durable Object de limitation et le secret sont déployés sur le compte `via-gustaverobert`. Les appels Routes et Places réels ont été validés le 25 décembre 2026.
 - Une clé Google Maps JavaScript utilisée directement dans une PWA statique est forcément visible dans le navigateur. Le secret demandé et Google Maps JavaScript côté client sont donc incompatibles. Les liens Google Maps/Waze externes, eux, ne nécessitent aucune clé intégrée.
-- Retirer une clé du fichier actuel ne l’efface pas de l’historique Git. **Révoquer les anciennes clés publiques**, restreindre la clé serveur aux API nécessaires et configurer alertes/quotas de facturation. Renouveler toute clé qui a été exposée.
+- Retirer une clé du fichier actuel ne l’efface pas de l’historique Git. L’unique ancienne clé trouvée dans les six commits, empreinte `6dd201df8781`, a été **révoquée dans Google Cloud le 25 décembre 2026** et est désormais refusée avec `API_KEY_INVALID`. Sa chaîne reste dans l’historique mais est inutilisable. Restreindre la clé serveur aux API nécessaires et configurer alertes/quotas de facturation.
 
 Le scanner `scripts/check-secrets.cjs` analyse les fichiers suivis ou non ignorés sans afficher les valeurs trouvées. La GitHub Action `.github/workflows/security.yml` exécute ce contrôle, les tests du relais et les vérifications de syntaxe à chaque push/pull request. Les fichiers `.env`, `.pem`, `.key`, `config.local.js`, `secrets/` et `proxy/.dev.vars` sont exclus par `.gitignore`.
 
@@ -23,11 +23,12 @@ La salutation affiche **« bonjour »** en minuscules par défaut, alignée avec
 
 Toucher la salutation permet de la modifier à tout moment. Elle est indépendante des profils des énigmes : changer de joueur ne change pas le propriétaire de l’appareil. Le profil actif peut seulement servir de suggestion dans le formulaire. Si la première demande est fermée sans réponse, « bonjour » reste affiché et la salutation demeure cliquable.
 
-## Les quatre onglets
+## Les cinq onglets
 
 ### 1. Étape du jour
 
 - Verrou anti-spoiler : programme et suggestions masqués jusqu’à la résolution de l’énigme par le profil actif.
+- Compteur **JOUR x / 6** sans date répétée ; la date reste dans le contenu du jour.
 - Programme par journée, météo horaire Open-Meteo à la demande, prochain trajet et stationnement GPS/manuel.
 - Trois incontournables et trois restaurants de secours par ville étape, sauf à Meylan qui est uniquement le lieu d’arrivée final.
 - Itinéraire complet dans l’ordre prévu, avec distance minimale et trafic lorsque le relais privé est configuré. Bouton Waze vers la prochaine destination ; les autres arrêts restent à ajouter manuellement dans Waze.
@@ -36,8 +37,9 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 ### 2. Billets
 
 - Quatre QR originaux hors ligne : deux Brunelleschi Pass et deux Cappelle Medicee, avec les alertes de cohérence des PDF.
+- **Aucun prix par personne ou prix total** dans les billets ; les anciennes valeurs ont aussi été retirées de `data.js`.
 - Billets et hébergements datés révélés progressivement par les énigmes.
-- Hébergements affichés avec adresses, liens officiels et GPS. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
+- Hébergements affichés avec adresses et liens officiels. Le bouton **Maps** ouvre uniquement leur localisation dans Google Maps, sans position d’origine ni calcul d’itinéraire. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
 - « Mes documents » conserve les documents véhicule, identité, transport et autres. Le formulaire ne propose plus les types réservation/auto-enregistrement ni le champ code. Les anciens enregistrements IndexedDB ne sont pas effacés automatiquement.
 
 ### 3. Carte
@@ -45,16 +47,21 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 - **Leaflet/OpenStreetMap sans clé**, avec attribution visible et fichiers Leaflet locaux sous licence BSD-2-Clause.
 - Étapes, logement, wishlist, parkings, position GPS, polyligne du jour et polygones ZTL municipaux.
 - Calques activables : Étapes, Wishlist, Parkings et ZTL.
+- **Repères du jour** : chaque adresse de départ, d’étape intermédiaire ou d’arrivée est affichée une seule fois.
 - Liens externes Google Maps et Waze. Les tracés ZTL restent informatifs : horaires, arrêtés et panneaux sur place priment.
 - Contenus datés masqués tant que l’étape est verrouillée.
 
 ### 4. Guide
 
-- Riposo, ZTL, fêtes, urgences et glossaire italien hors ligne.
-- Traduction italien → français et photo OCR avec contrôle qualité ; un résultat douteux n’est pas envoyé automatiquement à MyMemory.
-- Wishlist et carnet de notes filtrés selon les étapes déverrouillées.
-- **Carnet & moments forts enrichi de photos** : appareil photo arrière, sélection multiple, copie IndexedDB et partage natif iOS.
-- Les blocs **Checklist à partager** et **Sources & confidentialité** ont été entièrement retirés de cet onglet. Les attributions et licences restent documentées dans `data/SOURCES.md` et `vendor/leaflet/LICENSE`.
+- Riposo, ZTL, fêtes, urgences et traduction italien → français avec photo OCR et contrôle qualité.
+- **Carnet & moments forts** filtré selon les étapes déverrouillées. Le bouton **＋ Note** a été supprimé ; **Ajouter un souvenir** reste disponible.
+- L’onglet se termine par **Italien de survie**, disponible hors ligne.
+
+### 5. Souvenirs
+
+- **Ma wishlist** avec filtres par ville et par type, filtrée selon les étapes déverrouillées.
+- **Photos & album partagé** : appareil photo arrière, sélection multiple, copie IndexedDB et partage natif iOS.
+- Les blocs **Checklist à partager** et **Sources & confidentialité** restent supprimés. Les attributions et licences sont documentées dans `data/SOURCES.md` et `vendor/leaflet/LICENSE`.
 
 ## Dernières étapes du voyage
 
@@ -79,7 +86,7 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 
 ## Photos, Photos iOS et album « Chic & Gueux »
 
-1. Dans **Guide → Carnet & moments forts → Photos & album partagé**, toucher **Prendre une photo** pour la caméra arrière, ou **Ajouter une ou plusieurs photos**.
+1. Dans **Souvenirs → Photos & album partagé**, toucher **Prendre une photo** pour la caméra arrière, ou **Ajouter une ou plusieurs photos**.
 2. Via enregistre une copie dans IndexedDB sur le téléphone : 25 Mo maximum par image, 80 images, disponibles hors ligne. La migration de la base en version 2 préserve les documents existants.
 3. Pour enregistrer dans la photothèque, toucher **Partager** sur une image ou **Tout partager**, puis choisir **Enregistrer dans Photos** dans la feuille iOS.
 4. Dans l’app Photos, sélectionner les images puis **Partager → Ajouter à un album partagé → Chic & Gueux**. L’album doit déjà exister et l’utilisateur doit avoir l’autorisation d’y contribuer.
@@ -124,7 +131,7 @@ Les routes sont mises en cache dix minutes et les restaurants six heures.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v4.1.0`.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.0.0`.
 
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
@@ -137,11 +144,11 @@ Nécessitent Internet : tuiles OpenStreetMap, relais Routes/Places, Waze et lien
 ## Confidentialité
 
 - Les quatre QR musée et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
-- Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git actuel. **L’historique Git précédent contient encore d’anciens PDF et d’anciennes clés** : un nouveau commit ne les efface pas.
+- Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git actuel. **L’historique Git précédent contient encore d’anciens PDF et la chaîne de l’ancienne clé** : un nouveau commit ne les efface pas. Cette clé a été révoquée et ne fonctionne plus ; purger l’historique serait une opération séparée avec réécriture et force-push.
 - Documents et photos utilisent IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
 - Stationnement, wishlist, notes, nom d’affichage, profils et scores utilisent localStorage. L’ancienne checklist n’est plus chargée ni affichée.
 - La photo OCR reste sur l’appareil ; **le texte saisi ou reconnu est transmis à MyMemory**. Ne pas photographier/traduire de documents confidentiels.
-- Les photos du carnet ne sont envoyées vers Photos/iCloud ou un raccourci qu’après une action Partager explicite.
+- Les photos de **Souvenirs** ne sont envoyées vers Photos/iCloud ou un raccourci qu’après une action Partager explicite.
 - La géolocalisation n’est demandée qu’à la suite d’une action explicite.
 
 ## Structure
@@ -161,7 +168,7 @@ config.js                  URL publique du relais, sans secret ni prénom
 proxy/                     Worker privé, configuration et tests simulés
 scripts/check-secrets.cjs  Détection de clés dans les fichiers à committer
 vendor/leaflet/            Leaflet local, images et licence
-sw.js                      Cache hors ligne v4
+sw.js                      Cache hors ligne v5
 assets/                    Icônes, photos, énigmes et quatre QR
 data/                      ZTL, sources et licences
 ```
@@ -171,6 +178,7 @@ data/                      ZTL, sources et licences
 - Syntaxe `node --check` de tous les modules et du Worker.
 - Six tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, limitation de débit, erreurs sanitaires et absence de secret dans les réponses.
 - Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
+- Tests Chrome mobile V5 : six compteurs sans date répétée, aucun prix dans les billets, quatre localisations Maps sans itinéraire, adresse unique pour chaque repère des six jours, cinq onglets à 320/390 px, Guide terminé par Italien de survie, Souvenirs avec wishlist/photos et persistance hors ligne du cache v5.0.0, des notes, de la wishlist, d’une photo et des quatre QR.
 - Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, « bonjour » initial en minuscules, saisie puis modification Gustave → Chloé, styles identiques, persistance sans nouvelle demande, suppressions demandées, trois photos, partage de fichiers simulé et persistance hors ligne.
 - Nouveau parcours jour 5/jour 6, Gênes Flex, B&B final, départ de Portacomaro, adresse exacte de Meylan et absence de suggestions/appel Places pour Meylan.
 - Carte Leaflet avec tuiles simulées : marqueurs, GPS, polyligne, polygones ZTL et calques activables.

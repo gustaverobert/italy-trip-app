@@ -155,7 +155,6 @@ window.VIA_DATA = {
       id: "brunelleschi", title: "Brunelleschi Pass", subtitle: "Duomo de Florence · 2 titulaires",
       dayDate: "2026-12-30", date: "30 décembre 2026", time: "Montée du Dôme à 18:00 sharp", placeId: "florence",
       validity: "Valable 3 jours calendaires du 30 décembre 2026 au 1er janvier 2027",
-      price: "30 € par personne",
       details: [
         "Dôme, campanile, baptistère, musée et Santa Reparata inclus.",
         "Accès au Dôme par la Porta della Mandorla. Montée de 463 marches, sans ascenseur.",
@@ -177,7 +176,6 @@ window.VIA_DATA = {
       id: "cappelle", title: "Cappelle Medicee", subtitle: "Florence · 2 billets nominatifs",
       dayDate: "2026-12-31", date: "31 décembre 2026", time: "Créneau d’entrée 10:00–10:15", placeId: "cappelle",
       validity: "Une seule entrée par billet, à la date et à l’heure réservées",
-      price: "14 € par personne · 28 € pour les 2 billets",
       details: [
         "Billets numériques nominatifs de Gustave ROBERT et Chloé PERIER-MUZET, extraits de deux PDF distincts.",
         "Présenter le QR code sur smartphone ou sur papier. Un justificatif est requis pour un tarif réduit ou gratuit.",
