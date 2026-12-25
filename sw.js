@@ -1,7 +1,10 @@
-const CACHE = 'via-shell-v3.0.0';
+const CACHE = 'via-shell-v4.0.0';
 const CORE = [
   './', './index.html', './styles.css', './config.js', './data.js', './puzzles.js', './app.js', './enigmes.js', './map.js',
-  './routing.js', './restaurants.js', './translate.js', './guide.js',
+  './google.js', './routing.js', './restaurants.js', './translate.js', './guide.js',
+  './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/leaflet/LICENSE',
+  './vendor/leaflet/images/layers.png', './vendor/leaflet/images/layers-2x.png',
+  './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png', './vendor/leaflet/images/marker-shadow.png',
   './manifest.webmanifest', './data/ztl.geojson', './data/SOURCES.md',
   './assets/icons/apple-touch-icon.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/images/rumilly.jpg', './assets/images/asti.jpg', './assets/images/bologna.jpg',

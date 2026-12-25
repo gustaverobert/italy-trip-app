@@ -41,8 +41,17 @@ window.VIA_DATA = {
       address: "Porto Antico, Genova, Italie", lat: 44.4085050, lng: 8.9239288
     },
     meylan: {
-      name: "Meylan · retour", city: "Meylan", image: "meylan",
-      address: "Meylan, Isère, France", lat: 45.2097372, lng: 5.7783610
+      name: "Meylan · arrivée finale", city: "Meylan", image: "meylan",
+      address: "2 Rue Saint-Vincent Porte la Tine, 38240 Meylan, France",
+      navigationAddress: "2 Rue Saint-Vincent Porte la Tine, 38240 Meylan, France",
+      routeAddress: "2 Rue Saint-Vincent Porte la Tine, 38240 Meylan, France",
+      lat: 45.2132728, lng: 5.7870235,
+      locationNote: "Repère approximatif au centroïde de la rue ; la navigation utilise l’adresse exacte du numéro 2."
+    },
+    "dimora-del-viandante": {
+      name: "La Dimora del Viandante", city: "Portacomaro", image: "asti",
+      address: "Via Dante Alighieri 1, 14037 Portacomaro AT, Italie",
+      lat: 44.957576, lng: 8.258213
     },
     "villa-rosazza": {
       name: "B&B Villa Rosazza", city: "San Salvatore Monferrato", image: "asti",
@@ -68,13 +77,15 @@ window.VIA_DATA = {
     },
     {
       id: "villa-primodi", placeId: "villa-primodi", night: "Nuit du 29 au 30 décembre",
-      url: "https://fr.airbnb.ch/rooms/1601541235413588539", status: "à vérifier",
-      warning: "Informations reprises de l’ancien carnet : confirmation et code d’arrivée à ajouter."
+      url: "https://fr.airbnb.ch/rooms/1601541235413588539", status: "à vérifier"
     },
     {
       id: "bob-florence", placeId: "bob-florence", night: "Nuits du 30 au 31 décembre et du 31 décembre au 1er janvier",
-      url: "https://www.booking.com/hotel/it/bob-w-santa-croce-florence.fr.html", status: "à vérifier",
-      warning: "Informations reprises de l’ancien carnet : confirmation et code d’arrivée à ajouter."
+      url: "https://www.booking.com/hotel/it/bob-w-santa-croce-florence.fr.html", status: "à vérifier"
+    },
+    {
+      id: "dimora-del-viandante", placeId: "dimora-del-viandante", night: "Nuit du 1er au 2 janvier",
+      url: "https://www.ladimoradelviandante.it/", status: "adresse vérifiée"
     }
   ],
 
@@ -94,7 +105,7 @@ window.VIA_DATA = {
       exploreCities: ["Bologne"], stayId: "villa-primodi",
       schedule: [
         { time: "", title: "Départ vers Bologne", detail: "Point de départ réel à confirmer selon le logement", placeId: "asti", type: "route" },
-        { time: "", title: "Arrivée et installation à Villa Primodì", detail: "Confirmation et code d’arrivée à ajouter", placeId: "villa-primodi", type: "stay" }
+        { time: "", title: "Arrivée et installation à Villa Primodì", detail: "Arrivée et installation à Bologne", placeId: "villa-primodi", type: "stay" }
       ]
     },
     {
@@ -103,7 +114,7 @@ window.VIA_DATA = {
       exploreCities: ["Florence"], stayId: "bob-florence",
       schedule: [
         { time: "", title: "Bologne → Florence", detail: "Prévoir un parking extérieur et vérifier la ZTL", placeId: "florence", type: "route" },
-        { time: "", title: "Installation à BOB W Santa Croce", detail: "Code d’arrivée à ajouter depuis la confirmation", placeId: "bob-florence", type: "stay" },
+        { time: "", title: "Installation à BOB W Santa Croce", detail: "Arrivée et installation à Florence", placeId: "bob-florence", type: "stay" },
         { time: "18:00", title: "Montée du Dôme de Brunelleschi", detail: "Rendez-vous ferme à 18 h · Porta della Mandorla · 463 marches", placeId: "florence", type: "ticket", ticketId: "brunelleschi" }
       ]
     },
@@ -117,23 +128,24 @@ window.VIA_DATA = {
       ]
     },
     {
-      date: "2027-01-01", short: "1er janv.", label: "vendredi 1er janvier", title: "Florence → Pise → Lucques → Gênes",
-      image: "genoa", stopIds: ["florence", "pisa", "lucca", "genoa"], routeIds: ["bob-florence", "pisa", "lucca", "genoa"],
-      exploreCities: ["Pise", "Lucques", "Gênes"], stayId: null,
+      date: "2027-01-01", short: "1er janv.", label: "vendredi 1er janvier", title: "Florence → Pise → Lucques → Gênes → Portacomaro",
+      image: "genoa", stopIds: ["florence", "pisa", "lucca", "genoa", "dimora-del-viandante"], routeIds: ["bob-florence", "pisa", "lucca", "genoa", "dimora-del-viandante"],
+      exploreCities: ["Pise", "Lucques", "Gênes"], stayId: "dimora-del-viandante",
       schedule: [
         { time: "", title: "Départ de Florence", detail: "Première étape : Pise · horaire à confirmer", placeId: "florence", type: "route" },
         { time: "", title: "Étape à Pise", detail: "Piazza dei Miracoli · durée libre", placeId: "pisa", type: "free" },
         { time: "", title: "Étape à Lucques", detail: "Centre historique · vérifier les accès ZTL", placeId: "lucca", type: "free" },
-        { time: "", title: "Arrivée à Gênes", detail: "Hébergement du 1er janvier encore à définir", placeId: "genoa", type: "stay", warning: true }
+        { time: "", title: "Étape à Gênes", detail: "Étape intermédiaire flexible · Porto Antico", placeId: "genoa", type: "free" },
+        { time: "", title: "Nuit à La Dimora del Viandante", detail: "Étape finale de la journée · installation à Portacomaro", placeId: "dimora-del-viandante", type: "stay" }
       ]
     },
     {
-      date: "2027-01-02", short: "2 janv.", label: "samedi 2 janvier", title: "Gênes → Meylan",
-      image: "meylan", stopIds: ["genoa", "meylan"], routeIds: ["genoa", "meylan"],
-      exploreCities: ["Gênes", "Meylan"], stayId: null,
+      date: "2027-01-02", short: "2 janv.", label: "samedi 2 janvier", title: "Portacomaro → Meylan",
+      image: "meylan", stopIds: ["dimora-del-viandante", "meylan"], routeIds: ["dimora-del-viandante", "meylan"],
+      exploreCities: [], stayId: null,
       schedule: [
-        { time: "", title: "Départ de Gênes", detail: "Trajet retour · horaire à confirmer", placeId: "genoa", type: "route" },
-        { time: "", title: "Arrivée à Meylan", detail: "Fin du carnet de voyage", placeId: "meylan", type: "free" }
+        { time: "", title: "Départ de La Dimora del Viandante", detail: "Départ de Portacomaro · trajet retour flexible", placeId: "dimora-del-viandante", type: "route" },
+        { time: "", title: "Arrivée à Meylan", detail: "2 Rue Saint-Vincent Porte la Tine, 38240 Meylan · fin du voyage", placeId: "meylan", type: "free" }
       ]
     }
   ],
@@ -220,11 +232,6 @@ window.VIA_DATA = {
       { name: "Porto Antico", detail: "Le vieux port, son aquarium et sa grande roue panoramique." },
       { name: "Via Garibaldi & Palazzi dei Rolli", detail: "Les somptueux palais inscrits au patrimoine mondial." },
       { name: "San Lorenzo & les caruggi", detail: "La cathédrale rayée et les ruelles médiévales typiques." }
-    ],
-    "Meylan": [
-      { name: "Clos des Capucins", detail: "Un lieu patrimonial et son parc de plus de cinq hectares." },
-      { name: "Église Saint-Victor", detail: "Le point de départ du circuit culturel et religieux de Meylan." },
-      { name: "CINE · domaine de Rochasson", detail: "Nature, biodiversité et promenade dans un parc public." }
     ]
   },
 
@@ -264,11 +271,6 @@ window.VIA_DATA = {
       { name: "La Voglia di Genova · A Coae de Zena", rating: 4.7, type: "Cuisine de Ligurie", address: "Salita di Coccagna, 10 R" },
       { name: "Settepolpette", rating: 4.7, type: "Cuisine de Ligurie", address: "Piazza della Raibetta, 9R/11R" },
       { name: "Trattoria del Boia", rating: 4.6, type: "Cuisine de Ligurie", address: "Piazza Cavour, 7R" }
-    ],
-    "Meylan": [
-      { name: "La Bonne Pâte Meylan", rating: 4.9, type: "Restaurant", address: "2 place des Tuileaux" },
-      { name: "Restaurant Pizzeria Terrazza Meylan", rating: 4.7, type: "Restaurant italien", address: "58 avenue de la Chartreuse" },
-      { name: "A l’Epicerie Meylan", rating: 4.6, type: "Restaurant", address: "34 avenue de Verdun" }
     ]
   },
 

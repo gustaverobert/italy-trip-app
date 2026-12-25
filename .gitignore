@@ -7,3 +7,15 @@
 Thumbs.db
 *.log
 node_modules/
+
+# Secrets locaux : ne jamais les committer ni les déployer sur GitHub Pages
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+config.local.js
+secrets/
+proxy/.dev.vars
+proxy/.wrangler/
+.wrangler/

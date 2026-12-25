@@ -1,0 +1,28 @@
+name: Security and syntax
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Block API keys and private keys
+        run: node scripts/check-secrets.cjs
+      - name: Check JavaScript syntax
+        run: |
+          for file in config.js data.js puzzles.js app.js enigmes.js map.js google.js routing.js restaurants.js translate.js guide.js sw.js; do
+            node --check "$file"
+          done
+          node --check proxy/worker.mjs
+          node --check scripts/check-secrets.cjs
+          node --check proxy/worker.test.mjs
+      - name: Test private proxy with mocked Google responses
+        run: node --test proxy/worker.test.mjs
+      - name: Check patch formatting
+        run: git diff --check

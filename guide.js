@@ -1,8 +1,12 @@
-/* Via — guide pratique, wishlist, checklist partagée et carnet de notes. */
+/* Via — guide pratique, wishlist, carnet de notes et photos locales. */
 (() => {
   'use strict';
   const V = window.Via;
   const { state, DATA, icon, esc } = V;
+  const PHOTO_MAX_BYTES = 25 * 1024 * 1024;
+  const PHOTO_MAX_COUNT = 80;
+  const photoUrls = new Map();
+  let savingPhotos = false;
 
   function cityList() {
     const cities = [];
@@ -40,9 +44,34 @@
       ${filtered.length ? `<div class="wishlist-grid">${filtered.map(place => `<article class="wishlist-card"><span class="place-icon ${place.type === 'restaurant' ? 'sand' : 'coral'}">${icon(place.type === 'restaurant' ? 'food' : 'activity')}</span><span class="tag neutral">${esc(place.city)}</span><h3 class="mt-8">${esc(place.name)}</h3><p>${esc(place.address || (place.type === 'restaurant' ? 'Restaurant enregistré' : 'Activité enregistrée'))}</p><div class="button-row"><button class="button secondary small" type="button" data-action="directions-wish" data-id="${esc(place.id)}">${icon('navigation')} GPS</button><button class="delete-button" type="button" data-action="delete-wish" data-id="${esc(place.id)}" aria-label="Supprimer ${esc(place.name)}">${icon('trash')}</button></div></article>`).join('')}</div>` : '<div class="card empty"><strong>Votre wishlist est vide</strong>Ajoutez un restaurant ou une activité. Elle apparaîtra aussi dans le calque Wishlist de la carte.</div>'}
       <button class="button secondary full mt-12" type="button" data-action="add-wish">${icon('plus')} Enregistrer une adresse</button></section>`;
   }
-  function checklistSection() {
-    const done = state.checks.filter(check => check.done).length;
-    return `<section class="content-section"><div class="section-heading"><h2>Checklist à partager</h2><button class="text-button" type="button" data-action="share-checklist">Partager ↗</button></div><div class="card check-list">${state.checks.map(check => `<div class="check-row"><input id="check-${esc(check.id)}" type="checkbox" data-check-id="${esc(check.id)}"${check.done ? ' checked' : ''}><label for="check-${esc(check.id)}">${esc(check.text)}</label><button class="delete-button" type="button" data-action="delete-check" data-id="${esc(check.id)}" aria-label="Supprimer ${esc(check.text)}">${icon('trash')}</button></div>`).join('')}</div><div class="button-row mt-12"><button class="button secondary small" type="button" data-action="add-check">${icon('plus')} Ajouter</button><button class="button ghost small" type="button" data-action="import-checklist">Importer une liste</button></div><p class="form-help"><span id="checkProgress">${done} / ${state.checks.length} terminé${done === 1 ? '' : 's'}</span>. Le partage envoie une copie par iOS ; l’autre personne peut l’importer. Pas de synchronisation en temps réel.</p></section>`;
+
+  function photoUrl(photo) {
+    if (!photo?.file) return '';
+    if (!photoUrls.has(photo.id)) photoUrls.set(photo.id, URL.createObjectURL(photo.file));
+    return photoUrls.get(photo.id);
+  }
+  function syncPhotoUrls() {
+    const active = new Set(state.photos.map(photo => photo.id));
+    photoUrls.forEach((url, id) => {
+      if (!active.has(id)) { URL.revokeObjectURL(url); photoUrls.delete(id); }
+    });
+  }
+  function photosSection() {
+    const photos = [...state.photos].sort((a, b) => b.createdAt - a.createdAt);
+    return `<div class="memory-photos">
+      <div class="section-heading"><h3>Photos & album partagé</h3><span class="section-meta">Copie dans Via</span></div>
+      <div class="card card-padded photo-capture-card">
+        <input class="camera-input" id="memoryCamera" type="file" accept="image/*" capture="environment" aria-label="Prendre une photo avec l’appareil photo arrière">
+        <label class="button primary full camera-label" for="memoryCamera">${icon('camera')} Prendre une photo</label>
+        <input class="camera-input" id="memoryFiles" type="file" accept="image/*" multiple aria-label="Choisir une ou plusieurs photos">
+        <label class="button secondary full camera-label mt-8" for="memoryFiles">${icon('plus')} Ajouter une ou plusieurs photos</label>
+        <p class="form-help" id="photoSaveStatus" role="status" aria-live="polite">Répétez l’appareil photo pour plusieurs prises, ou sélectionnez-les ensemble. 25 Mo maximum par image, 80 images dans Via.</p>
+      </div>
+      <div class="notice info photo-ios-help"><strong>Photos + album iCloud « Chic & Gueux »</strong><br>Safari ne peut pas écrire directement dans Photos ou dans un album partagé précis. La copie dans Via est automatique. Pour le téléphone, touchez <strong>Partager → Enregistrer dans Photos</strong>. Dans Photos, sélectionnez les images puis <strong>Partager → Ajouter à un album partagé → Chic & Gueux</strong>.</div>
+      <details class="photo-shortcut-help"><summary>Option : automatiser avec l’app Raccourcis</summary><ol><li>Créez un raccourci nommé « Via Chic & Gueux » et autorisez les images dans la feuille de partage.</li><li>Ajoutez l’action « Enregistrer dans la photothèque », puis l’action Photos « Publier dans un album partagé » (« Post to Shared Album » selon la version d’iOS). Choisissez <strong>Chic & Gueux</strong> et les images d’entrée.</li><li>Dans Via, touchez <strong>Partager → Via Chic & Gueux</strong>. iOS peut demander une confirmation.</li></ol></details>
+      ${state.photosError ? '<div class="notice">Le stockage des photos est indisponible. Fermez les autres onglets Via puis rechargez la page.</div>' : ''}
+      ${photos.length ? `<div class="button-row memory-share-all"><button class="button secondary small" type="button" data-action="share-memory-photos">${icon('share')} Tout partager</button></div><div class="memory-photo-grid">${photos.map(photo => `<article class="memory-photo-card"><button class="memory-photo-open" type="button" data-action="open-memory-photo" data-id="${esc(photo.id)}" aria-label="Agrandir ${esc(photo.name)}"><img src="${esc(photoUrl(photo))}" alt="${esc(photo.name)}" loading="lazy"></button><div class="memory-photo-copy"><h3>${esc(photo.name)}</h3><p>${esc(V.formatDateTime(photo.createdAt))} · copie locale</p><div class="button-row"><button class="button secondary small" type="button" data-action="share-memory-photo" data-id="${esc(photo.id)}">${icon('share')} Partager</button><button class="delete-button" type="button" data-action="delete-memory-photo" data-id="${esc(photo.id)}" aria-label="Supprimer ${esc(photo.name)} de Via">${icon('trash')}</button></div></div></article>`).join('')}</div>` : '<div class="card empty memory-empty"><strong>Aucune photo dans Via</strong>Les photos prises ou choisies apparaîtront ici et resteront disponibles hors ligne.</div>'}
+    </div>`;
   }
   function notesSection() {
     const visibleNotes = state.notes.filter(noteUnlocked);
@@ -54,19 +83,12 @@
         return `<article class="note-card${note.highlight ? ' highlight' : ''}"><div class="note-top"><h3>${esc(note.title)}</h3><div class="note-actions"><button class="delete-button${note.highlight ? ' active' : ''}" type="button" data-action="toggle-note" data-id="${esc(note.id)}" aria-label="${note.highlight ? 'Retirer des moments forts' : 'Ajouter aux moments forts'}">${icon('star')}</button><button class="delete-button" type="button" data-action="delete-note" data-id="${esc(note.id)}" aria-label="Supprimer ${esc(note.title)}">${icon('trash')}</button></div></div><p>${esc(note.text)}</p><div class="note-meta">${esc(day?.label || V.formatDate(note.dayDate))}${note.highlight ? ' · MOMENT FORT' : ''}</div></article>`;
       }).join('') : '<div class="card empty"><strong>Votre carnet est prêt</strong>Notez une adresse, une rencontre ou votre moment préféré du voyage.</div>'}
       ${lockedNotes ? `<div class="card empty locked-content">${icon('lock')}<strong>${lockedNotes} note${lockedNotes > 1 ? 's' : ''} masquée${lockedNotes > 1 ? 's' : ''}</strong>Résolvez les énigmes correspondantes pour les retrouver.</div>` : ''}
-      <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button></section>`;
-  }
-  function sourcesSection() {
-    return `<section class="content-section"><div class="section-heading"><h2>Sources & confidentialité</h2></div><div class="card sources-list">
-      <details><summary>Données ZTL et carte</summary><p>Tracés GeoJSON des données ouvertes des villes de Florence, Bologne, Pise, Lucques et Gênes. Asti renvoie vers sa carte municipale. Les fonds et itinéraires utilisent Google Maps. <a href="./data/SOURCES.md" target="_blank" rel="noopener">Voir les sources et licences ↗</a></p></details>
-      <details><summary>Photos</summary><p>Photos de villes documentées dans <a href="./data/SOURCES.md" target="_blank" rel="noopener">data/SOURCES.md</a>, avec auteurs et licences. Certaines images ont été recadrées et redimensionnées.</p></details>
-      <details><summary>Données personnelles</summary><p>Stationnement, wishlist, checklist, notes, profils des participants et scores des énigmes sont stockés dans localStorage. Documents et pièces jointes sont dans IndexedDB. Aucune synchronisation ni aucun chiffrement : protégez votre appareil et exportez vos informations importantes.</p></details>
-      <details><summary>Traduction & appareil photo</summary><p>La photo reste sur l’appareil et Tesseract effectue l’OCR localement après téléchargement de ses données. Le texte saisi ou reconnu est envoyé à MyMemory pour la traduction italien → français. Ces deux services nécessitent Internet.</p></details>
-      <details><summary>À vérifier avant le départ</summary><p>Les horaires non billettés sont flexibles et les confirmations d’hébergement restent à ajouter. Les informations datées et les éventuelles incohérences de billets apparaissent après résolution de l’énigme correspondante.</p></details>
-    </div></section>`;
+      <button class="button secondary full" type="button" data-action="add-note">${icon('plus')} Ajouter un souvenir</button>
+      ${photosSection()}</section>`;
   }
   function render() {
-    V.$('#guideContent').innerHTML = infoSection() + glossarySection() + wishlistSection() + checklistSection() + notesSection() + sourcesSection();
+    V.$('#guideContent').innerHTML = infoSection() + glossarySection() + wishlistSection() + notesSection();
+    syncPhotoUrls();
   }
 
   function openWishlistForm() {
@@ -102,21 +124,66 @@
     }
     await V.copyText(text);
   }
-  function parseChecklist(text) {
-    const trimmed = text.trim();
-    if (trimmed.startsWith('{')) {
-      const parsed = JSON.parse(trimmed);
-      const items = Array.isArray(parsed) ? parsed : parsed.checks;
-      if (!Array.isArray(items)) throw new Error('Format absent');
-      return items.map(item => typeof item === 'string' ? { text: item, done: false } : { text: String(item.text || '').trim(), done: Boolean(item.done) }).filter(item => item.text);
+
+  async function savePhotos(input) {
+    if (savingPhotos) return;
+    const selected = Array.from(input.files || []);
+    if (!selected.length) return;
+    const valid = selected.filter(file => (file.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name)) && file.size <= PHOTO_MAX_BYTES);
+    const rejected = selected.length - valid.length;
+    const available = Math.max(0, PHOTO_MAX_COUNT - state.photos.length);
+    const files = valid.slice(0, available);
+    if (!files.length) { V.toast('Format, taille ou nombre maximal de photos non valide.'); input.value = ''; return; }
+    savingPhotos = true; input.disabled = true;
+    const status = V.$('#photoSaveStatus');
+    if (status) status.textContent = `Enregistrement de ${files.length} photo${files.length > 1 ? 's' : ''} sur cet iPhone…`;
+    let saved = 0;
+    try {
+      for (const [index, file] of files.entries()) {
+        const record = {
+          id: V.uid(), name: file.name || `Via-${Date.now()}-${index}.jpg`, file,
+          dayDate: V.currentDay().date, source: input.id === 'memoryCamera' ? 'camera' : 'library',
+          createdAt: Date.now() + index
+        };
+        await V.addPhotoRecord(record);
+        state.photos.push(record); saved += 1;
+      }
+    } catch { /* les enregistrements déjà terminés sont conservés */ }
+    finally {
+      savingPhotos = false; input.disabled = false; input.value = '';
+      render();
+      const finalStatus = V.$('#photoSaveStatus');
+      if (finalStatus) finalStatus.textContent = saved ? `${saved} photo${saved > 1 ? 's' : ''} enregistrée${saved > 1 ? 's' : ''} dans Via. Utilisez Partager pour Photos et Chic & Gueux.` : 'Enregistrement impossible : stockage plein ou indisponible.';
     }
-    return trimmed.split(/\r?\n/).filter(line => line.trim() && !/^CHECKLIST VIA/i.test(line.trim())).map(line => {
-      const match = line.match(/^\s*(?:[-*•]\s*)?\[([ xX])\]\s*(.+)$/);
-      if (match) return { done: match[1].toLowerCase() === 'x', text: match[2].trim() };
-      const checked = /^\s*[☑✓]/.test(line);
-      const cleaned = line.replace(/^\s*(?:[-*•]\s*)?[☑✓☐○]?\s*/, '').trim();
-      return { text: cleaned, done: checked };
-    }).filter(item => item.text);
+    if (saved) V.toast(`${saved} photo${saved > 1 ? 's' : ''} copiée${saved > 1 ? 's' : ''} dans Via · partage iOS disponible`);
+    else V.toast('Stockage plein ou indisponible. Libérez de l’espace puis réessayez.');
+    if (rejected || files.length < valid.length) V.toast('Certaines images ont été ignorées : format, 25 Mo maximum ou limite de 80 photos.');
+  }
+  async function sharePhotos(ids = null) {
+    const selected = ids ? state.photos.filter(photo => ids.includes(photo.id)) : state.photos;
+    const files = selected.map(photo => photo.file).filter(Boolean);
+    if (!files.length) { V.toast('Aucune photo à partager.'); return; }
+    let canShareFiles = false;
+    try { canShareFiles = Boolean(navigator.share) && (!navigator.canShare || navigator.canShare({ files })); }
+    catch { canShareFiles = false; }
+    if (canShareFiles) {
+      try {
+        await navigator.share({ files, title: 'Via — Chic & Gueux' });
+        V.toast('Partage terminé · vérifiez Photos et l’album Chic & Gueux');
+      } catch (error) { if (error.name !== 'AbortError') V.toast('Partage indisponible. Réessayez depuis Safari.'); }
+      return;
+    }
+    files.forEach(file => {
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a'); link.href = url; link.download = file.name || 'via-photo.jpg'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    });
+    V.toast('Téléchargement lancé · dans iOS, utilisez plutôt Partager pour enregistrer dans Photos');
+  }
+  function openMemoryPhoto(id) {
+    const photo = state.photos.find(entry => entry.id === id);
+    if (!photo) return;
+    V.openModal(photo.name, `<img class="memory-photo-large" src="${esc(photoUrl(photo))}" alt="${esc(photo.name)}"><p class="form-help">${esc(V.formatDateTime(photo.createdAt))} · copie stockée dans Via sur cet appareil.</p><button class="button primary full mt-12" type="button" data-action="share-memory-photo" data-id="${esc(photo.id)}">${icon('share')} Partager vers Photos / Chic & Gueux</button><p class="form-help">L’ajout à l’album partagé reste une action iOS : suivez les instructions affichées dans le carnet.</p>`);
   }
 
   Object.assign(V.actions, {
@@ -128,14 +195,22 @@
       const destination = { ...place, address: place.address || `${place.name}, ${place.city}` };
       V.directionsTo(destination);
     },
-    'add-check': () => V.openModal('Ajouter à la checklist', '<form id="checkForm"><div class="field"><label for="checkText">Élément à ne pas oublier</label><input id="checkText" name="text" maxlength="160" placeholder="Ex. Réserver le parking relais" required></div><button class="button primary full" type="submit">Ajouter à la liste</button></form>'),
-    'delete-check': button => { state.checks = state.checks.filter(check => check.id !== button.dataset.id); V.save('via.checks.v2', state.checks); render(); },
-    'share-checklist': () => shareText('Checklist Via — Italie', `CHECKLIST VIA — ITALIE\n\n${state.checks.map(check => `[${check.done ? 'x' : ' '}] ${check.text}`).join('\n')}`),
-    'import-checklist': () => V.openModal('Importer une checklist', '<form id="importChecksForm"><div class="field"><label for="checksImport">Liste reçue</label><textarea id="checksImport" name="text" placeholder="[ ] Passeports\n[x] Billets hors ligne\n[ ] Carte grise" required></textarea><small>Collez une liste partagée au format [ ] / [x], ou un export JSON Via.</small></div><div class="field"><label for="checksMode">Mode</label><select id="checksMode" name="mode"><option value="merge">Fusionner avec ma liste</option><option value="replace">Remplacer ma liste</option></select></div><button class="button primary full" type="submit">Importer</button></form>'),
     'add-note': openNoteForm,
     'toggle-note': button => { const note = state.notes.find(entry => entry.id === button.dataset.id); if (!note) return; note.highlight = !note.highlight; V.save('via.notes.v2', state.notes); render(); },
     'delete-note': button => { if (!confirm('Supprimer cette note ?')) return; state.notes = state.notes.filter(note => note.id !== button.dataset.id); V.save('via.notes.v2', state.notes); render(); V.toast('Note supprimée'); },
-    'share-notes': () => shareText('Carnet Via — Italie', `CARNET VIA — ITALIE\n\n${state.notes.filter(noteUnlocked).map(note => `${note.highlight ? '★ ' : ''}${note.title}\n${V.formatDate(note.dayDate)}\n${note.text}`).join('\n\n---\n\n')}`)
+    'share-notes': () => shareText('Carnet Via — Italie', `CARNET VIA — ITALIE\n\n${state.notes.filter(noteUnlocked).map(note => `${note.highlight ? '★ ' : ''}${note.title}\n${V.formatDate(note.dayDate)}\n${note.text}`).join('\n\n---\n\n')}`),
+    'share-memory-photo': button => sharePhotos([button.dataset.id]),
+    'share-memory-photos': () => sharePhotos(),
+    'open-memory-photo': button => openMemoryPhoto(button.dataset.id),
+    'delete-memory-photo': async button => {
+      if (!confirm('Supprimer cette photo de Via ? Les copies déjà placées dans Photos ou dans l’album iCloud ne seront pas supprimées.')) return;
+      try {
+        await V.deletePhotoRecord(button.dataset.id);
+        state.photos = state.photos.filter(photo => photo.id !== button.dataset.id);
+        if (!V.$('#modalBackdrop').hidden) V.closeModal();
+        render(); V.toast('Copie Via supprimée · les copies Photos/iCloud sont conservées');
+      } catch { V.toast('Suppression impossible dans ce navigateur.'); }
+    }
   });
 
   V.forms.wishlistForm = form => {
@@ -148,34 +223,14 @@
     V.closeModal(); render(); V.maps?.onDataChange(); V.toast('Lieu ajouté à la wishlist');
     if (lat === null && record.address) geocodeWishlist(record.id);
   };
-  V.forms.checkForm = form => {
-    const text = String(new FormData(form).get('text')).trim(); if (!text) return;
-    state.checks.push({ id: V.uid(), text, done: false }); V.save('via.checks.v2', state.checks); V.closeModal(); render(); V.toast('Élément ajouté');
-  };
-  V.forms.importChecksForm = form => {
-    const data = new FormData(form);
-    try {
-      const imported = parseChecklist(String(data.get('text'))).map(check => ({ id: V.uid(), ...check }));
-      if (!imported.length) throw new Error('Liste vide');
-      if (data.get('mode') === 'replace') state.checks = imported;
-      else {
-        const existing = new Set(state.checks.map(check => check.text.toLocaleLowerCase('fr')));
-        state.checks.push(...imported.filter(check => !existing.has(check.text.toLocaleLowerCase('fr'))));
-      }
-      V.save('via.checks.v2', state.checks); V.closeModal(); render(); V.toast('Checklist importée');
-    } catch { V.toast('Format de liste illisible.'); }
-  };
   V.forms.noteForm = form => {
     const data = new FormData(form);
     state.notes.push({ id: V.uid(), title: String(data.get('title')).trim(), dayDate: data.get('dayDate'), text: String(data.get('text')).trim(), highlight: data.get('highlight') === 'on', createdAt: Date.now() });
     V.save('via.notes.v2', state.notes); V.closeModal(); render(); V.toast('Souvenir ajouté au carnet');
   };
 
-  V.guide = { render, toggleCheck: (id, done) => {
-    const check = state.checks.find(entry => entry.id === id); if (!check) return;
-    check.done = done; V.save('via.checks.v2', state.checks);
-    const count = state.checks.filter(entry => entry.done).length;
-    const progress = V.$('#checkProgress');
-    if (progress) progress.textContent = `${count} / ${state.checks.length} terminé${count === 1 ? '' : 's'}`;
-  } };
+  document.addEventListener('change', event => {
+    if (event.target.matches('#memoryCamera, #memoryFiles')) savePhotos(event.target);
+  });
+  V.guide = { render };
 })();

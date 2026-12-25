@@ -1,9 +1,9 @@
-/* Via — itinéraire du jour, distance minimale et trafic Google Routes en direct. */
+/* Via — itinéraire du jour via relais privé, distance minimale et trafic Google Routes. */
 (() => {
   'use strict';
   const V = window.Via;
   const { esc, icon } = V;
-  const CACHE_KEY = 'via.routes.v1';
+  const CACHE_KEY = 'via.routes.v4';
   const CACHE_DURATION = 10 * 60 * 1000;
   const cache = V.readStore(CACHE_KEY, {});
   const errors = {};
@@ -21,8 +21,9 @@
   }
   function friendlyError(error) {
     const message = String(error?.message || error || 'Service indisponible');
-    if (/PERMISSION|REQUEST_DENIED|403|API key/i.test(message)) {
-      return 'Routes API refuse cette clé (ACCESS_DENIED). Vérifiez son activation dans le même projet Google Cloud, la facturation et les restrictions d’API de la clé, puis réessayez.';
+    if (/relais privé|HTTPS/i.test(message)) return message;
+    if (/refusé|PERMISSION|REQUEST_DENIED|403|clé privée/i.test(message)) {
+      return 'Google refuse la requête sur le relais privé. Vérifiez côté serveur le projet, la facturation, Routes API et les restrictions de la clé, puis réessayez.';
     }
     if (!navigator.onLine) return 'Connexion requise pour calculer le trafic. Le bouton Waze reste utilisable.';
     return `Itinéraire avec trafic indisponible : ${message}`;
@@ -59,38 +60,24 @@
   }
 
   async function computeRoute(day) {
-    if (!V.maps?.hasApiKey()) throw new Error('Aucune clé Google Maps configurée.');
     const places = V.getRoutePlaces(day);
     if (places.length < 2) throw new Error('Au moins deux étapes sont nécessaires.');
-    await V.maps.loadGoogle();
-    const { Route } = await window.google.maps.importLibrary('routes');
-    const coordinates = place => ({ lat: Number(place.lat), lng: Number(place.lng) });
-    const request = {
-      origin: coordinates(places[0]),
-      destination: coordinates(places.at(-1)),
-      intermediates: places.slice(1, -1).map(place => ({ location: coordinates(place), via: false })),
-      travelMode: 'DRIVING',
-      routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
-      requestedReferenceRoutes: ['SHORTER_DISTANCE'],
-      optimizeWaypointOrder: false,
-      departureTime: new Date(),
-      language: 'fr',
-      fields: ['distanceMeters', 'durationMillis', 'staticDurationMillis', 'routeLabels']
-    };
-    const response = await Route.computeRoutes(request);
-    const routes = response.routes || [];
-    if (!routes.length) throw new Error('Google n’a retourné aucun itinéraire pour ces étapes.');
-    const shorter = routes.find(route => route.routeLabels?.includes('SHORTER_DISTANCE'));
-    const selected = shorter || routes.reduce((best, route) => Number(route.distanceMeters) < Number(best.distanceMeters) ? route : best, routes[0]);
-    if (!Number.isFinite(Number(selected.distanceMeters)) || !Number.isFinite(Number(selected.durationMillis))) {
-      throw new Error('La distance ou la durée avec trafic est absente de la réponse Google.');
+    if (!V.googleProxy) throw new Error('Le relais privé Google n’est pas disponible.');
+    const result = await V.googleProxy.request('routes', {
+      places: places.map(place => ({
+        address: place.routeAddress || '',
+        lat: Number(place.lat), lng: Number(place.lng)
+      }))
+    });
+    if (!Number.isFinite(Number(result.distanceMeters)) || !Number.isFinite(Number(result.durationMillis))) {
+      throw new Error('La distance ou la durée avec trafic est absente de la réponse du relais.');
     }
     return {
-      distanceMeters: Number(selected.distanceMeters),
-      durationMillis: Number(selected.durationMillis),
-      staticDurationMillis: Number(selected.staticDurationMillis),
-      shortest: Boolean(shorter),
-      traffic: response.fallbackInfo?.routingMode !== 'TRAFFIC_UNAWARE',
+      distanceMeters: Number(result.distanceMeters),
+      durationMillis: Number(result.durationMillis),
+      staticDurationMillis: result.staticDurationMillis !== null && result.staticDurationMillis !== undefined && Number.isFinite(Number(result.staticDurationMillis)) ? Number(result.staticDurationMillis) : null,
+      shortest: Boolean(result.shortest),
+      traffic: Boolean(result.traffic),
       savedAt: Date.now()
     };
   }

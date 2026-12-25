@@ -1,157 +1,178 @@
 # Via — carnet de voyage
 
-PWA française pour iPhone, pensée comme un carnet de voyage italien. Interface claire inspirée de la maquette fournie : photo immersive, feuille blanche, vert forêt, cartes arrondies et navigation pouce.
+PWA française pour iPhone, pensée comme un carnet de voyage italien. Interface claire inspirée de la maquette fournie : photo immersive, vert forêt, cartes arrondies et navigation pouce.
 
 **URL GitHub Pages :** https://gustaverobert.github.io/italy-trip-app/
 
-Aucun framework ni build n’est nécessaire. Le noyau, les photos, les QR et les suggestions de secours sont servis localement.
+Aucun framework ni build n’est nécessaire. Le noyau, Leaflet, les photos, les QR et les suggestions de secours sont servis localement.
+
+## Sécurité des clés — état volontaire de la version 4
+
+- **Aucune clé Google n’est intégrée au navigateur ou à `config.js`.** La nouvelle clé fournie dans la conversation n’a été écrite dans aucun fichier du projet.
+- La carte interactive utilise **Leaflet 1.9.4 + OpenStreetMap**, servis sans clé Google. Les marqueurs, le GPS, les itinéraires dessinés et les polygones ZTL sont conservés.
+- Routes et Places passent exclusivement par un **relais Cloudflare Worker privé** (`proxy/worker.mjs`). La clé doit être enregistrée comme secret Cloudflare par le propriétaire du compte, jamais dans GitHub Pages.
+- `googleProxyUrl` est vide dans la version livrée : **le relais n’est pas encore déployé et aucune actualisation réelle avec la nouvelle clé n’est revendiquée**. Les distances ne sont pas inventées et les restaurants de secours datés restent visibles.
+- Une clé Google Maps JavaScript utilisée directement dans une PWA statique est forcément visible dans le navigateur. Le secret demandé et Google Maps JavaScript côté client sont donc incompatibles. Les liens Google Maps/Waze externes, eux, ne nécessitent aucune clé intégrée.
+- Retirer une clé du fichier actuel ne l’efface pas de l’historique Git. **Révoquer les anciennes clés publiques**, restreindre la clé serveur aux API nécessaires et configurer alertes/quotas de facturation. Renouveler toute clé qui a été exposée.
+
+Le scanner `scripts/check-secrets.cjs` analyse les fichiers suivis ou non ignorés sans afficher les valeurs trouvées. La GitHub Action `.github/workflows/security.yml` exécute ce contrôle, les tests du relais et les vérifications de syntaxe à chaque push/pull request. Les fichiers `.env`, `.pem`, `.key`, `config.local.js`, `secrets/` et `proxy/.dev.vars` sont exclus par `.gitignore`.
+
+## En-tête
+
+La mention **« Bonjour Gustave »** apparaît en haut à droite, alignée avec `via.` et avec la même taille, couleur, graisse et famille de caractères. Modifier la propriété non sensible `userName` dans `config.js` si le prénom de l’utilisateur de l’iPhone change. Safari ne permet pas de lire automatiquement le nom du propriétaire de l’appareil.
 
 ## Les quatre onglets
 
 ### 1. Étape du jour
-- **Verrou anti-spoiler** : le programme et les suggestions restent masqués jusqu’à la résolution de l’énigme par le profil actif.
-- Programme par journée et rendez-vous « en ce moment » / « prochain » lorsque la date correspond.
-- **Trois incontournables** par ville étape, avec sélecteur de ville pour les journées à plusieurs étapes. Ces cartes ne contiennent ni bouton Itinéraire ni bouton Maps.
-- **Itinéraire du jour complet** avec les logements comme points de départ/arrivée, distance totale et durée avec trafic.
-- Google Routes demande une route `SHORTER_DISTANCE` en mode `TRAFFIC_AWARE_OPTIMAL`. L’application choisit la route étiquetée comme la plus courte ou, à défaut, la distance minimale parmi les routes retournées. L’ordre prévu des étapes est conservé.
-- Bouton **Itinéraire Waze** avec deep link direct vers l’application Waze. Waze ouvre la prochaine destination ; pour une journée à plusieurs arrêts, les autres étapes sont à ajouter dans Waze.
-- Météo horaire Open-Meteo autour de la position GPS du téléphone ou de la ville sélectionnée.
-- **Trois restaurants** par ville, uniquement avec une note Google d’au moins **4,5/5** et un positionnement petit budget / bon rapport qualité-prix.
-- Logement du soir sans boutons de navigation ou de réservation, stationnement GPS/manuel.
-- L’ancien bloc Budget express et ses dépenses ont été supprimés.
+
+- Verrou anti-spoiler : programme et suggestions masqués jusqu’à la résolution de l’énigme par le profil actif.
+- Programme par journée, météo horaire Open-Meteo à la demande, prochain trajet et stationnement GPS/manuel.
+- Trois incontournables et trois restaurants de secours par ville étape, sauf à Meylan qui est uniquement le lieu d’arrivée final.
+- Itinéraire complet dans l’ordre prévu, avec distance minimale et trafic lorsque le relais privé est configuré. Bouton Waze vers la prochaine destination ; les autres arrêts restent à ajouter manuellement dans Waze.
+- Logement ou adresse d’arrivée finale, sans ancien bloc Budget express.
 
 ### 2. Billets
-- Les billets musée et hébergements datés ne sont visibles qu’après résolution de l’énigme correspondante ; les documents personnels restent accessibles.
-- **Quatre QR originaux extraits et décodés** : deux Brunelleschi Pass et deux Cappelle Medicee, dont celui de Chloé.
-- QR agrandissables et disponibles hors ligne, avec uniquement les informations utiles et les alertes de cohérence des PDF.
-- Hébergements, confirmations et codes d’auto-enregistrement à importer.
-- Documents véhicule, identité, transport et autres pièces jointes dans IndexedDB ; codes masqués par défaut.
+
+- Quatre QR originaux hors ligne : deux Brunelleschi Pass et deux Cappelle Medicee, avec les alertes de cohérence des PDF.
+- Billets et hébergements datés révélés progressivement par les énigmes.
+- Hébergements affichés avec adresses, liens officiels et GPS. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
+- « Mes documents » conserve les documents véhicule, identité, transport et autres. Le formulaire ne propose plus les types réservation/auto-enregistrement ni le champ code. Les anciens enregistrements IndexedDB ne sont pas effacés automatiquement.
 
 ### 3. Carte
-- Itinéraire, villes, logements et ZTL datés masqués tant que l’étape est verrouillée.
-- Clé Google Maps déjà renseignée dans `config.js` et utilisée automatiquement ; aucun bouton ni formulaire de configuration dans l’interface.
-- Google Maps centré sur l’étape ou sur la position GPS du téléphone.
-- Journées, étapes réelles, logement, wishlist et parkings avec boutons GPS.
-- Calques personnalisables : itinéraire, wishlist, parkings et ZTL.
-- Polygones ZTL issus des données municipales de Florence, Bologne, Pise, Lucques et Gênes ; lien officiel pour Asti.
-- Mode simplifié de secours si la clé est refusée sur un domaine.
+
+- **Leaflet/OpenStreetMap sans clé**, avec attribution visible et fichiers Leaflet locaux sous licence BSD-2-Clause.
+- Étapes, logement, wishlist, parkings, position GPS, polyligne du jour et polygones ZTL municipaux.
+- Calques activables : Étapes, Wishlist, Parkings et ZTL.
+- Liens externes Google Maps et Waze. Les tracés ZTL restent informatifs : horaires, arrêtés et panneaux sur place priment.
+- Contenus datés masqués tant que l’étape est verrouillée.
 
 ### 4. Guide
-- Riposo, ZTL, fêtes, numéros d’urgence cliquables et glossaire italien hors ligne.
-- **Juste sous le mot du jour**, traduction d’un texte saisi italien → français avec MyMemory.
-- Juste en dessous, **photo en direct façon Lens** : appareil photo natif iPhone, orientation EXIF normalisée, contraste amélioré, modèle italien haute précision et seconde passe si nécessaire. Un résultat douteux bloque la traduction automatique au lieu d’envoyer du charabia ; le texte reste modifiable.
-- Wishlist restaurants/activités et notes filtrées selon les étapes déverrouillées, checklist partageable/importable **(copie, pas de synchronisation temps réel)**.
+
+- Riposo, ZTL, fêtes, urgences et glossaire italien hors ligne.
+- Traduction italien → français et photo OCR avec contrôle qualité ; un résultat douteux n’est pas envoyé automatiquement à MyMemory.
+- Wishlist et carnet de notes filtrés selon les étapes déverrouillées.
+- **Carnet & moments forts enrichi de photos** : appareil photo arrière, sélection multiple, copie IndexedDB et partage natif iOS.
+- Les blocs **Checklist à partager** et **Sources & confidentialité** ont été entièrement retirés de cet onglet. Les attributions et licences restent documentées dans `data/SOURCES.md` et `vendor/leaflet/LICENSE`.
+
+## Dernières étapes du voyage
+
+### 1er janvier 2027
+
+**BOB Florence → Pise → Lucques → Gênes (Flex, étape intermédiaire) → La Dimora del Viandante (étape finale et nuit).**
+
+- B&B : Via Dante Alighieri 1, 14037 Portacomaro AT, Italie.
+- Site : https://www.ladimoradelviandante.it/
+- Coordonnées issues de la page Contact officielle : **44.957576, 8.258213**.
+- Il s’agit d’une vérification de l’adresse et du site, pas d’une confirmation de réservation.
+
+### 2 janvier 2027
+
+**La Dimora del Viandante, Portacomaro → 2 Rue Saint-Vincent Porte la Tine, 38240 Meylan.**
+
+- Gênes n’est plus le point de départ.
+- L’adresse exacte est utilisée par Routes, Google Maps et Waze.
+- Nominatim ne retourne que le centroïde de la rue (**45.2132728, 5.7870235**), pas le numéro 2. Le marqueur est donc explicitement signalé comme approximatif.
+- Aucun incontournable ni restaurant n’est affiché pour Meylan.
+- **Confidentialité :** cette adresse est enregistrée dans `data.js` comme les autres étapes ; elle est donc publique sur GitHub Pages.
+
+## Photos, Photos iOS et album « Chic & Gueux »
+
+1. Dans **Guide → Carnet & moments forts → Photos & album partagé**, toucher **Prendre une photo** pour la caméra arrière, ou **Ajouter une ou plusieurs photos**.
+2. Via enregistre une copie dans IndexedDB sur le téléphone : 25 Mo maximum par image, 80 images, disponibles hors ligne. La migration de la base en version 2 préserve les documents existants.
+3. Pour enregistrer dans la photothèque, toucher **Partager** sur une image ou **Tout partager**, puis choisir **Enregistrer dans Photos** dans la feuille iOS.
+4. Dans l’app Photos, sélectionner les images puis **Partager → Ajouter à un album partagé → Chic & Gueux**. L’album doit déjà exister et l’utilisateur doit avoir l’autorisation d’y contribuer.
+5. Option : créer un raccourci « Via Chic & Gueux » acceptant les images dans la feuille de partage, avec « Enregistrer dans la photothèque » puis « Publier dans un album partagé » en choisissant **Chic & Gueux**. Les instructions sont aussi dans l’application.
+
+**Limite importante :** une PWA Safari ne peut pas écrire directement dans Photos ou dans un album iCloud partagé précis. Via ne peut pas non plus confirmer que la copie a réussi. Le partage natif et le raccourci doivent être validés sur l’iPhone physique. Supprimer une copie dans Via ne supprime pas les copies déjà placées dans Photos ou iCloud.
 
 ## Énigmes du jour
 
-- Six jeux sur les six jours : **code secret, photo mystère, rébus, quiz à trois indices, puzzle de neuf pièces**, puis une **variante différente du code secret** pour le sixième jour.
-- Chaque participant crée un profil local. Changer de profil reverrouille immédiatement les étapes que ce participant n’a pas résolues ; progrès et scores sont indépendants.
-- Base de **100 points** par jeu, minimum 20. Erreur : −10 points, ou −5 pour le quiz. Indices du quiz : −20, −15 puis −15 points. Le puzzle se joue en touchant deux pièces pour les échanger, puis en identifiant le lieu reconstitué.
-- Le programme, les billets/hébergements datés, la carte du jour, les villes de la wishlist et les notes datées sont filtrés. Urgences, traducteur et documents personnels restent accessibles.
-- Une vérification toutes les 30 secondes et au retour au premier plan détecte le changement de jour pendant le voyage.
-- **Limite :** il s’agit d’un masquage anti-spoiler dans l’interface, pas d’un coffre-fort. Les données du voyage restent dans les fichiers publics JavaScript et les empreintes de réponses ne sont pas cryptographiques. Il n’y a ni compte, ni serveur, ni classement en ligne.
+- Six jeux : **code secret, photo mystère, rébus, quiz à trois indices, puzzle de neuf pièces**, puis une variante du code secret.
+- Profils locaux indépendants, changement de profil avec reverrouillage immédiat, progression et scores persistants.
+- Base de 100 points, minimum 20. Erreur : −10 points, ou −5 pour le quiz. Indices du quiz : −20, −15 puis −15 points.
+- Programme, billets/hébergements datés, carte, villes de wishlist et notes datées filtrés. Urgences, traducteur, documents et photos personnelles restent accessibles.
+- Vérification du changement de jour toutes les 30 secondes et au retour au premier plan.
+- **Limite :** masquage anti-spoiler dans l’interface, pas chiffrement. Les données du voyage restent dans le JavaScript public et les empreintes de réponses ne sont pas cryptographiques.
+
+## Activer réellement Routes et Places sans exposer la clé
+
+Le mode d’emploi complet est dans [`proxy/README.md`](proxy/README.md). En résumé :
+
+1. Activer Routes API et Places API (New) dans le projet Google Cloud associé à la clé serveur, avec facturation et restrictions d’API appropriées.
+2. Déployer `proxy/worker.mjs` sur son propre compte Cloudflare.
+3. Enregistrer la clé interactivement avec `npx wrangler@latest secret put GOOGLE_MAPS_API_KEY`. Ne jamais la mettre dans la commande, dans Git, dans `config.js` ou dans `wrangler.toml`.
+4. Copier uniquement l’URL HTTPS du Worker dans `googleProxyUrl` dans `config.js`, puis publier ce changement non sensible.
+5. Dans Via, utiliser **Réessayer** pour le trajet et **Actualiser la sélection** pour les restaurants.
+
+Le Worker valide origine, méthode, JSON, taille, coordonnées et adresses. Il n’ajoute la clé que côté serveur et ne la retourne jamais. **CORS n’est pas une authentification** : pour une exposition durable, ajouter Cloudflare Access/App Check ou un contrôle de débit adapté, ainsi que des quotas et alertes Google Cloud.
+
+Tant que ces étapes externes ne sont pas faites :
+
+- le trajet affiche une explication et aucune distance inventée ;
+- les restaurants affichent le secours daté du 21 décembre 2026 ;
+- Waze et les liens Google Maps restent utilisables.
+
+Les routes sont mises en cache dix minutes et les restaurants six heures.
 
 ## Publier et installer sur iPhone
 
-1. Pousser le contenu à la racine de la branche `main`.
+1. Pousser le contenu à la racine de `main`.
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
-3. Ouvrir l’URL HTTPS dans **Safari** sur iPhone.
+3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker et met les ressources en cache.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v4.0.0`.
 
-Le bouton d’installation dans l’en-tête et l’indicateur « En ligne » ont été retirés ; l’installation native iOS reste disponible par le menu Partager de Safari.
-
-Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis recréer le raccourci.
-
-## Google Cloud : carte, trafic et restaurants
-
-La clé fournie est dans `config.js`. Une clé côté client est nécessairement visible ; les restrictions Google Cloud sont indispensables.
-
-Activer les trois services suivants dans le projet Google Cloud, avec facturation :
-
-1. **Maps JavaScript API** : fond de carte, repères et polygones ZTL.
-2. **Routes API** : distance, route la plus courte et durée avec trafic en temps réel.
-3. **Places API (New)** : notes, tarifs et sélection des restaurants en direct.
-
-Restreindre la clé au referrer `https://gustaverobert.github.io/italy-trip-app/*` et aux seules API nécessaires. La clé se modifie uniquement dans `config.js` ; l’ancien bouton de configuration et le remplacement local ont été supprimés.
-
-**État testé le 21 décembre 2026 à 01:00, après l’activation signalée :** Maps JavaScript fonctionne sur GitHub Pages, mais les appels REST directs de Routes et Places répondent encore **403 `PERMISSION_DENIED`, raison `ACCESS_DENIED`**, pour `routes.googleapis.com` et `places.googleapis.com`. L’activation seule ne suffit donc pas dans l’état actuel. Vérifier que les API sont activées **dans le même projet que celui de la clé**, que la facturation est active et que les **restrictions d’API de la clé** autorisent Routes API et Places API (New), en plus du referrer. Les boutons **Réessayer** et **Actualiser la sélection** relancent les appels après correction. En attendant :
-- le trajet affiche une explication et n’invente aucune distance ;
-- les restaurants affichent une sélection de secours datée, issue de recherches publiques Google Maps « restaurants pas chers » ;
-- le bouton Waze reste utilisable.
-
-Les routes sont mises en cache dix minutes et les restaurants six heures pour limiter les appels facturés.
-
-## Restaurants : critères et secours
-
-En mode direct, `restaurants.js` demande à Google Places :
-- `minRating: 4.5` ;
-- type de lieu `restaurant` avec filtre strict ;
-- niveaux de prix `INEXPENSIVE` ou `MODERATE` ;
-- exclusion des établissements définitivement fermés.
-
-Les résultats sont triés par note, tarif puis nombre d’avis et limités à trois. Si moins de trois résultats directs sont disponibles, la sélection de secours complète la liste en le signalant.
-
-Le secours dans `data.js` contient trois adresses par ville, toutes notées au moins 4,5 lors du relevé public du **21 décembre 2026**. Chaque carte possède un lien Google Maps pour revérifier la note, l’adresse, les horaires et les prix. Les notes et le rapport qualité-prix peuvent évoluer.
+Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
 ## Hors ligne et services en ligne
 
-Le service worker met en cache le HTML, CSS, JavaScript, les icônes, les photos, les images des énigmes, les quatre QR, le GeoJSON et les suggestions de secours. Sont disponibles hors ligne : énigmes et profils, programme déjà déverrouillé, incontournables, restaurants de secours, billets déverrouillés, documents importés, stationnement, wishlist, checklist, notes et glossaire.
+Le service worker met en cache le HTML, CSS, JavaScript, Leaflet, les icônes, les photos statiques, les énigmes, les quatre QR, le GeoJSON et les secours. Sont disponibles hors ligne : énigmes/profils, contenus déverrouillés, billets, documents, photos importées dans Via, stationnement, wishlist, notes et glossaire. Les tuiles OpenStreetMap ne sont pas mises en cache par le service worker.
 
-Nécessitent Internet : fonds Google Maps, calcul du trafic, actualisation Places, itinéraires Waze, météo actualisée, géocodage, traduction MyMemory et premier chargement de Tesseract/des données OCR italiennes.
+Nécessitent Internet : tuiles OpenStreetMap, relais Routes/Places, Waze et liens Google Maps, météo actualisée, géocodage, traduction MyMemory et premier chargement de Tesseract/des données OCR italiennes.
 
-## Confidentialité — important
+## Confidentialité
 
-- **GitHub Pages et la clé Google côté client sont publics.** Restreindre la clé et surveiller les quotas/facturation.
-- Les quatre QR musée intégrés dans `assets/tickets/` et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
-- Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git. Ils restent dans le dossier local. **L’historique Git précédent contient encore les anciens PDF** : un nouveau commit ne les efface pas. Pour une confidentialité réelle, il faudrait nettoyer l’historique et demander de nouveaux billets aux émetteurs.
-- Les documents importés restent dans IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
-- Stationnement, wishlist, checklist, notes, **noms des participants, progrès et scores des énigmes** utilisent localStorage.
-- La photo et l’OCR restent sur l’appareil. **Le texte saisi ou reconnu est transmis à MyMemory** pour la traduction. Ne pas photographier/traduire de documents confidentiels.
+- Les quatre QR musée et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
+- Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git actuel. **L’historique Git précédent contient encore d’anciens PDF et d’anciennes clés** : un nouveau commit ne les efface pas.
+- Documents et photos utilisent IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
+- Stationnement, wishlist, notes, nom d’affichage, profils et scores utilisent localStorage. L’ancienne checklist n’est plus chargée ni affichée.
+- La photo OCR reste sur l’appareil ; **le texte saisi ou reconnu est transmis à MyMemory**. Ne pas photographier/traduire de documents confidentiels.
+- Les photos du carnet ne sont envoyées vers Photos/iCloud ou un raccourci qu’après une action Partager explicite.
 - La géolocalisation n’est demandée qu’à la suite d’une action explicite.
-
-## Points à vérifier avant le départ
-
-- L’adresse de **Villa Rosazza à San Salvatore Monferrato est vérifiée** ; l’ancienne alerte rouge a été supprimée.
-- L’hébergement à Gênes pour la nuit du 1er janvier reste à définir.
-- Les confirmations et codes d’arrivée des logements restent à importer.
-- Les PDF de Chloé contiennent des incohérences de nom signalées dans les billets. Les QR sont distincts et ont été décodés, mais les documents originaux doivent être contrôlés.
-- Horaires ZTL, ouvertures pendant les fêtes, accès aux monuments, notes/prix des restaurants et signalisation sur place doivent être revérifiés.
 
 ## Structure
 
 ```text
-index.html                 Coquille et navigation
-styles.css                 Design mobile et safe areas iOS
-app.js                     Noyau, Étape du jour et Billets
-puzzles.js                 Formats, indices et empreintes des énigmes
-enigmes.js                 Profils, scores, jeux et verrou anti-spoiler
-map.js                     Google Maps, GPS et calques
-routing.js                 Routes Google, distance minimale et trafic
-data.js                    Voyage, incontournables et restaurants de secours
-restaurants.js             Filtres Google Places et sélection de trois adresses
-translate.js               MyMemory, appareil photo et OCR Tesseract contrôlé
-guide.js                   Guide, wishlist, checklist et notes
-config.js                  Clé Google publique côté client
-manifest.webmanifest       Installation PWA
-sw.js                      Cache hors ligne
-assets/                    Icônes, photos, images de jeux et quatre QR
-data/ztl.geojson           Tracés municipaux
-data/SOURCES.md            Sources, licences et méthodes
+index.html                 Coquille, salutation et navigation
+styles.css                 Design mobile, Leaflet et galerie photo
+app.js                     Noyau, étapes, billets et IndexedDB v2
+puzzles.js / enigmes.js    Jeux, profils, scores et verrou anti-spoiler
+map.js                     Leaflet/OpenStreetMap, GPS et calques
+google.js                  Client du relais privé, sans clé
+routing.js                 Distance minimale et trafic via relais
+restaurants.js             Filtres Places et secours daté
+guide.js                   Guide, wishlist, notes et photos
+translate.js               MyMemory et OCR Tesseract contrôlé
+config.js                  Nom d’affichage et URL publique du relais, sans secret
+proxy/                     Worker privé, configuration et tests simulés
+scripts/check-secrets.cjs  Détection de clés dans les fichiers à committer
+vendor/leaflet/            Leaflet local, images et licence
+sw.js                      Cache hors ligne v4
+assets/                    Icônes, photos, énigmes et quatre QR
+data/                      ZTL, sources et licences
 ```
 
-## Vérifications effectuées
+## Vérifications effectuées en local
 
-- Syntaxe `node --check` de tous les modules JavaScript.
-- Décodage et nouveau décodage des quatre images QR extraites.
-- Tests Chrome mobile 320 et 390 px sans débordement horizontal.
-- Suppression des anciens blocs, trois incontournables/restaurants, liens Waze et quatre QR.
-- Double Google simulé : choix de la route de 180 km contre 200 km, trafic, ordre des étapes et filtres Places validés.
-- Vraie carte Google Maps chargée sur le domaine GitHub Pages sans erreur d’authentification.
-- MyMemory réel : « Il conto, per favore » → « L'addition s'il vous plaît ! ».
-- Vrai OCR Tesseract sur un menu italien incliné et texturé : texte intégral reconnu exactement, confiance 95 %. Texte absurde bloqué avant MyMemory ; correction manuelle puis traduction validées.
-- Six énigmes jouées de bout en bout, pénalités et indices, puzzle en neuf pièces, deux profils indépendants, score total et persistance vérifiés.
-- Verrous testés sur accueil, billets, carte, wishlist et notes ; affichage 320/390 px sans débordement.
-- Persistance IndexedDB et rechargement hors ligne avec les quatre QR, les secours, la photo mystère et le puzzle.
+- Syntaxe `node --check` de tous les modules et du Worker.
+- Quatre tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, erreurs sanitaires et absence de secret dans les réponses.
+- Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
+- Tests Chrome mobile V4 : migration IndexedDB v1 → v2, document legacy préservé, salutation aux styles identiques, suppressions demandées, trois photos, partage de fichiers simulé, suppression et persistance hors ligne.
+- Nouveau parcours jour 5/jour 6, Gênes Flex, B&B final, départ de Portacomaro, adresse exacte de Meylan et absence de suggestions/appel Places pour Meylan.
+- Carte Leaflet avec tuiles simulées : marqueurs, GPS, polyligne, polygones ZTL et calques activables.
+- Relais frontend simulé : charges Routes/Places, choix 180 km, filtres et navigation Google avec adresse exacte.
+- Six énigmes rejouées de bout en bout, deux profils, pénalités, score total 535 et quatre QR hors ligne : tests V3 toujours passent.
+- Affichage 320 et 390 px sans débordement horizontal.
+- Tests précédents toujours valides pour l’OCR réel à 95 % et MyMemory.
 
-Voir `data/SOURCES.md` pour les licences, les sources ZTL, les méthodes de relevé et les services en ligne.
+**Restent à valider avec les services et l’appareil réels :** déploiement du Worker avec la vraie clé, appels Routes/Places réels et parcours « Enregistrer dans Photos / Chic & Gueux » sur un iPhone physique. Les tuiles publiques dépendent du réseau OpenStreetMap.

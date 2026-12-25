@@ -1,6 +1,6 @@
 # Sources, licences et notes de données — Via
 
-Dernière vérification documentaire : **21 décembre 2026**.
+Dernière vérification documentaire : **25 décembre 2026**.
 
 ## 1. Tracés ZTL
 
@@ -49,6 +49,8 @@ La maquette `.jfif` fournie sert uniquement de référence visuelle locale ; ell
 ## 3. Coordonnées et géocodage
 
 - Les coordonnées initiales des étapes et hébergements ont été préparées avec [Nominatim](https://nominatim.openstreetmap.org/), puis regroupées dans `data.js`.
+- **La Dimora del Viandante** : l’adresse Via Dante 1, 14037 Portacomaro AT et les coordonnées **44.957576, 8.258213** proviennent de la [page Contact officielle du B&B](https://www.ladimoradelviandante.it/contatti.html), qui contient aussi sa carte et son lien Google Maps. Le site officiel est [ladimoradelviandante.it](https://www.ladimoradelviandante.it/).
+- **Arrivée à Meylan** : l’adresse exacte fournie est « 2 Rue Saint-Vincent Porte la Tine, 38240 Meylan ». [Nominatim](https://nominatim.openstreetmap.org/) retourne la rue (`way 282544308`) et son centroïde **45.2132728, 5.7870235**, mais pas le numéro 2. Ce point est donc seulement un repère cartographique approximatif, signalé dans Via. Les calculs Routes et les liens de navigation utilisent `routeAddress` / `navigationAddress` avec l’adresse exacte, pas une prétendue géolocalisation du numéro.
 - Données sous-jacentes : © les contributeurs d’[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous [ODbL](https://opendb.org/odbl/).
 - Lors de l’ajout d’une wishlist sans coordonnées, une recherche Nominatim peut être effectuée en ligne. L’adresse reste utilisable avec Google Maps même si cette recherche échoue.
 - La position GPS du téléphone n’est enregistrée que lorsque l’utilisateur demande explicitement un repère de stationnement ou l’utilise pour une wishlist. La météo utilise aussi la position à la demande.
@@ -69,7 +71,6 @@ Les quatre PDF fournis localement ont été rendus en image, puis les QR codes o
 La sélection éditoriale est limitée à trois lieux emblématiques par ville étape dans `data.js`. Sources institutionnelles notamment consultées :
 
 - [Comune di San Salvatore Monferrato — San Salvatore la Porta del Monferrato](https://www.comune.sansalvatoremonferrato.al.it/vivere_il_comune/luoghi/luogo_17.html) : Torre Paleologa, Torre civica Campanone, centro storico et églises.
-- [Ville de Meylan — Histoire et patrimoine](https://www.meylan.fr/10-histoire-et-patrimoine.htm), [circuit culturel et religieux](https://www.meylan.fr/175-entre-culture-et-religion.htm) et [CINE](https://www.meylan.fr/28-cine.htm).
 - [Office de tourisme de Florence — Piazzale Michelangelo](https://tour.florence.it/florence/what-to-see/details/piazzale-michelangelo) et [Opera di Santa Maria del Fiore](https://duomo.firenze.it/).
 - [Visit Tuscany — Dix incontournables à Florence](https://www.visittuscany.com/en/ideas/10-things-to-do-in-florence/).
 
@@ -77,11 +78,11 @@ Les autres suggestions reprennent des monuments et quartiers emblématiques conn
 
 ### Restaurants
 
-La sélection de secours a été préparée le **21 décembre 2026** à partir des pages publiques Google Maps avec des recherches « restaurants pas chers » pour San Salvatore Monferrato, Asti, Bologne, Florence, Pise, Lucques, Gênes et Meylan. Seules des adresses affichant **4,5/5 ou plus** ont été retenues. Les noms, notes et adresses sont dans `data.js` ; chaque carte de l’application possède un lien Google Maps de revérification.
+La sélection de secours a été préparée le **21 décembre 2026** à partir des pages publiques Google Maps avec des recherches « restaurants pas chers » pour San Salvatore Monferrato, Asti, Bologne, Florence, Pise, Lucques et Gênes. Meylan est le lieu d’arrivée final et ne reçoit ni incontournables ni restaurants. Seules des adresses affichant **4,5/5 ou plus** ont été retenues. Les noms, notes et adresses sont dans `data.js` ; chaque carte de l’application possède un lien Google Maps de revérification.
 
 Cette sélection est un **secours daté**, pas une prétendue réponse Places en direct. Les notes, prix, horaires et la qualité perçue du rapport qualité-prix peuvent changer.
 
-Le mode direct utilise [Google Places — Text Search](https://developers.google.com/maps/documentation/javascript/place-search) avec `minRating: 4.5`, le type `restaurant`, les prix `INEXPENSIVE`/`MODERATE`, puis un tri par note, tarif et nombre d’avis. Trois adresses maximum sont affichées. Toute complétion par le secours est signalée.
+Le mode direct utilise [Google Places — Text Search](https://developers.google.com/maps/documentation/places/web-service/search-text) **via le relais privé** `proxy/worker.mjs`, avec `minRating: 4.5`, le type `restaurant`, les prix `INEXPENSIVE`/`MODERATE`, l’exclusion des établissements définitivement fermés, puis un tri par note, tarif et nombre d’avis. Trois adresses maximum sont affichées. Toute complétion par le secours est signalée.
 
 ## 6. Urgences et informations pratiques
 
@@ -93,16 +94,26 @@ Numéros affichés : 112 (urgence européenne), 118 (secours médical), 115 (pom
 ## 7. Services en ligne
 
 - Météo : [Open-Meteo](https://open-meteo.com/), sans clé, uniquement à la demande ; la dernière réponse est mise en cache dans localStorage.
-- Carte : [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript). La clé fournie dans `config.js` a chargé de vraies tuiles sur GitHub Pages le 21 décembre 2026. Une iframe de secours reste prévue si le domaine est refusé.
-- Trafic et distance : [Routes API — routes plus courtes](https://developers.google.com/maps/documentation/routes/shorter-distance-routes), [alternatives](https://developers.google.com/maps/documentation/routes/alternative-routes) et [bibliothèque JavaScript Routes](https://developers.google.com/maps/documentation/javascript/routes/get-a-route). La requête utilise `TRAFFIC_AWARE_OPTIMAL` et `SHORTER_DISTANCE`, sans réorganiser les étapes. Au test REST direct du 21 décembre 2026 à 01:00, après l’activation signalée, le service répondait encore **403 `PERMISSION_DENIED` / `ACCESS_DENIED`** pour `routes.googleapis.com`. Vérifier le projet associé à la clé, la facturation et les restrictions d’API de la clé.
-- Restaurants : [Places API (New)](https://developers.google.com/maps/documentation/javascript/place-search). Le test direct répondait également **403 `PERMISSION_DENIED` / `ACCESS_DENIED`** pour `places.googleapis.com` ; la sélection de secours documentée reste affichée et le bouton Actualiser permet un nouvel essai.
+- Carte : [Leaflet 1.9.4](https://leafletjs.com/) est servi localement avec sa [licence BSD-2-Clause](../vendor/leaflet/LICENSE). Les tuiles proviennent d’[OpenStreetMap](https://www.openstreetmap.org/copyright) et l’attribution est visible sur la carte. Cette migration sans clé conserve les marqueurs, le GPS, les polylignes et les polygones ZTL. Les liens Google Maps externes restent utilisables sans clé intégrée.
+- Trafic et distance : [Routes API — ComputeRoutes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) et [routes plus courtes](https://developers.google.com/maps/documentation/routes/shorter-distance-routes). Le navigateur appelle uniquement `google.js`, qui contacte le relais privé configuré dans `googleProxyUrl`. Le Worker ajoute le secret serveur et demande `TRAFFIC_AWARE_OPTIMAL` et `SHORTER_DISTANCE`, sans réorganiser les étapes. Les tests simulés valident le choix de **180 km contre 200 km** et l’adresse exacte de Meylan. Aucun appel réel avec la nouvelle clé n’est revendiqué tant que le Worker n’est pas déployé.
+- Restaurants : [Places API (New) — SearchText](https://developers.google.com/maps/documentation/places/web-service/search-text), également appelé uniquement via le Worker. La sélection de secours documentée reste affichée si le relais n’est pas configuré ou si Google refuse la requête.
+- Photos et album iCloud : [Web Share API](https://developer.apple.com/videos/play/wwdc2019/518/) ouvre la feuille native à la suite d’un toucher. [L’assistance Apple](https://support.apple.com/fr-fr/guide/iphone/iph10caf6f49/ios) documente l’ajout manuel à un album partagé. Safari ne peut pas écrire directement dans Photos ou dans « Chic & Gueux » : Via conserve une copie IndexedDB et propose Partager, puis les instructions Photos ou un raccourci iOS optionnel.
 - Navigation : [Waze Deep Links](https://developers.google.com/waze/deeplinks), avec une destination par lien. Waze ne reçoit pas automatiquement toute la suite d’étapes.
 - Traduction : [MyMemory — spécifications API](https://mymemory.translated.net/doc/spec.php) et [limites d’usage](https://mymemory.translated.net/doc/usagelimits.php). Le texte italien est transmis à MyMemory ; un test réel italien → français a réussi le 21 décembre 2026.
 - OCR : [Tesseract.js](https://tesseract.projectnaptha.com/) et [documentation API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md). La bibliothèque et le modèle [Tessdata Best italien](https://github.com/tesseract-ocr/tessdata_best) sont chargés depuis leurs CDN au premier usage (environ 7 Mo compressés). La photo est normalisée localement : orientation EXIF, taille maximale 2000 px, niveaux de gris avec étirement du contraste, puis seconde passe couleur/texte dispersé si nécessaire. Un contrôle de confiance, de caractères et de vocabulaire italien bloque la traduction automatique des résultats douteux. Sur le menu italien incliné et texturé du test réel, tout le texte a été reconnu exactement avec **95 % de confiance**, y compris « Il conto, per favore ». Un texte absurde a été bloqué avant MyMemory, puis la correction manuelle a été traduite avec succès.
-- Aucun CDN JavaScript n’est requis pour le noyau de l’application, les QR, les énigmes ou les secours hors ligne. Les CDN Tesseract/Tessdata sont uniquement sollicités pour la fonction photo en ligne.
+- Sécurité des clés : [recommandations Google Maps Platform](https://developers.google.com/maps/api-security-best-practices). Aucune clé Google n’est nécessaire dans le navigateur. Le scanner `scripts/check-secrets.cjs` et la GitHub Action bloquent les clés détectées dans les fichiers suivis ou non ignorés. Retirer une clé du fichier actuel ne l’efface pas de l’historique Git : les anciennes clés doivent être révoquées.
+- Aucun CDN JavaScript n’est requis pour le noyau de l’application, Leaflet, les QR, les énigmes ou les secours hors ligne. Les CDN Tesseract/Tessdata sont uniquement sollicités pour la fonction photo en ligne.
 
 ## 8. Énigmes et verrou anti-spoiler
 
 - Les six configurations sont dans `puzzles.js` ; les cinq formats et la variante du sixième jour sont jouables hors ligne avec leurs images locales. Les réponses acceptées sont comparées après normalisation à des empreintes FNV-1a non cryptographiques, afin d’éviter une divulgation immédiate dans l’interface.
 - Les profils, pièces du puzzle, indices, tentatives et scores sont stockés dans `localStorage` sous `via.enigmes.v1`. Il n’y a aucune synchronisation entre appareils.
 - Le verrou filtre l’interface des onglets Étape du jour, Billets, Carte et Guide. **Ce n’est pas une protection cryptographique** : le code source public contient les données du voyage et une personne technique peut les consulter. Le mode est conçu pour éviter les spoilers pendant le jeu, pas pour protéger des secrets.
+
+## 9. Stockage local et confidentialité
+
+- La base IndexedDB `via-travel-v2` passe en version 2 : le magasin `documents` existant est préservé et un magasin `photos` est ajouté. Les fichiers et images y sont conservés sans chiffrement ni synchronisation. Les URL `blob:` servent seulement à les afficher dans le navigateur.
+- Les photos sont copiées dans Via après une sélection explicite. Leur envoi vers Photos, un album iCloud ou un raccourci part toujours de la feuille de partage iOS déclenchée par l’utilisateur. Via ne peut pas confirmer qu’une copie a réellement été ajoutée à « Chic & Gueux ».
+- La suppression d’une photo dans Via ne supprime pas les copies déjà placées dans Photos ou dans iCloud ; l’avertissement de suppression le précise.
+- Stationnement, wishlist, notes, nom d’affichage, profils et scores utilisent localStorage. L’ancienne checklist n’est plus chargée ni affichée. Les documents et photos restent accessibles hors ligne, sans compte ni synchronisation.
+- `config.js` ne contient que le nom d’affichage et l’URL non sensible du relais. Les fichiers `.env`, `.pem`, `.key`, `config.local.js`, `secrets/` et `proxy/.dev.vars` sont exclus par `.gitignore`.

@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#173f35">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Via">
-  <meta name="description" content="Via, votre carnet de voyage italien : programme, billets hors ligne, carte et guide pratique.">
+  <meta name="description" content="Via, votre carnet de voyage italien : énigmes, programme, billets hors ligne, carte OpenStreetMap et souvenirs photo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./styles.css">
   <title>Via — carnet de voyage</title>
   <script src="./config.js" defer></script>
@@ -19,7 +21,9 @@
   <script src="./puzzles.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./enigmes.js" defer></script>
+  <script src="./vendor/leaflet/leaflet.js" defer></script>
   <script src="./map.js" defer></script>
+  <script src="./google.js" defer></script>
   <script src="./routing.js" defer></script>
   <script src="./restaurants.js" defer></script>
   <script src="./translate.js" defer></script>
@@ -29,6 +33,7 @@
   <div class="app-shell">
     <header class="app-header">
       <button class="brand" type="button" data-action="tab" data-tab="today" aria-label="Via, revenir à l’étape du jour">via<span>.</span></button>
+      <p class="user-greeting" id="userGreeting">Bonjour Gustave</p>
     </header>
 
     <main id="mainContent">
@@ -56,8 +61,7 @@
         </div>
         <div class="chip-row day-chips" id="mapDayTabs" aria-label="Choisir une journée"></div>
         <div class="map-card">
-          <div id="googleMap" class="google-map" aria-label="Carte interactive Google Maps"></div>
-          <iframe id="mapFallback" class="map-fallback" title="Carte Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" hidden></iframe>
+          <div id="osmMap" class="osm-map" aria-label="Carte interactive OpenStreetMap"></div>
           <button class="map-locate" type="button" data-action="locate-map" aria-label="Centrer la carte sur ma position">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
           </button>

@@ -3,7 +3,7 @@
   'use strict';
   const V = window.Via;
   const { esc, icon } = V;
-  const CACHE_KEY = 'via.restaurants.v3';
+  const CACHE_KEY = 'via.restaurants.v4';
   const CACHE_DURATION = 6 * 60 * 60 * 1000;
   const cache = V.readStore(CACHE_KEY, {});
   const errors = {};
@@ -27,8 +27,8 @@
   }
   function sourceMarkup(record, city) {
     let text;
-    if (record.mode === 'live') text = `Google Places · note ≥ 4,5 et tarif €/€€ · actualisé ${V.formatDateTime(record.savedAt)}`;
-    else if (record.mode === 'partial') text = `Résultats Google Places complétés par la sélection de secours · actualisé ${V.formatDateTime(record.savedAt)}`;
+    if (record.mode === 'live') text = `Google Places via relais privé · note ≥ 4,5 et tarif €/€€ · actualisé ${V.formatDateTime(record.savedAt)}`;
+    else if (record.mode === 'partial') text = `Résultats Google Places via relais privé, complétés par la sélection de secours · actualisé ${V.formatDateTime(record.savedAt)}`;
     else text = `Secours : recherche Google Maps « restaurants pas chers », notes relevées le ${V.DATA.restaurantFallbackVerifiedAt} · à revérifier`;
     const ranking = record.mode === 'fallback' ? 'Sélection éditoriale parmi les résultats petit budget' : 'Classement par note, tarif et nombre d’avis';
     const attributions = (record.attributions || []).map(item => `<a href="${esc(item.providerURI)}" target="_blank" rel="noopener">${esc(item.provider)}</a>`).join(' · ');
@@ -37,7 +37,7 @@
   function markup(city) {
     const record = cache[city] || fallbackRecord(city);
     const error = errors[city];
-    const notice = error ? `<div class="notice restaurant-notice"><strong>Mode direct indisponible.</strong> ${esc(error.message)} La sélection de secours reste affichée.</div>` : '';
+    const notice = error ? `<div class="notice restaurant-notice"><strong>Actualisation sécurisée indisponible.</strong> ${esc(error.message)} La sélection de secours reste affichée.</div>` : '';
     return notice + cardsMarkup(record.places) + sourceMarkup(record, city);
   }
   function render(city) {
@@ -47,7 +47,8 @@
   function friendlyError(error) {
     const message = String(error?.message || error || 'Service indisponible');
     if (!navigator.onLine) return 'Connexion requise pour actualiser les notes.';
-    if (/PERMISSION|REQUEST_DENIED|403|API key/i.test(message)) return 'Places API (New) refuse cette clé (ACCESS_DENIED). Vérifiez le même projet Google Cloud, la facturation et les restrictions d’API de la clé, puis actualisez.';
+    if (/relais privé|HTTPS/i.test(message)) return message;
+    if (/refusé|PERMISSION|REQUEST_DENIED|403|clé privée/i.test(message)) return 'Google refuse la requête sur le relais privé. Vérifiez côté serveur le projet, la facturation, Places API (New) et les restrictions de la clé, puis actualisez.';
     return message;
   }
   function nameKey(value) {
@@ -57,48 +58,36 @@
   async function fetchPlaces(city) {
     const center = V.getCityPlace(city);
     if (!center) throw new Error('Coordonnées de la ville indisponibles.');
-    if (!V.maps?.hasApiKey()) throw new Error('Aucune clé Google Maps configurée.');
-    await V.maps.loadGoogle();
-    const { Place } = await window.google.maps.importLibrary('places');
-    const response = await Place.searchByText({
-      textQuery: `restaurants à ${city}`,
-      includedType: 'restaurant',
-      useStrictTypeFiltering: true,
-      minRating: 4.5,
-      priceLevels: ['INEXPENSIVE', 'MODERATE'],
-      maxResultCount: 20,
-      locationBias: { center: { lat: Number(center.lat), lng: Number(center.lng) }, radius: 7000 },
-      language: 'fr',
-      region: city === 'Meylan' ? 'FR' : 'IT',
-      fields: ['displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'priceLevel', 'googleMapsURI', 'businessStatus', 'primaryTypeDisplayName', 'attributions']
+    if (!V.googleProxy) throw new Error('Le relais privé Google n’est pas disponible.');
+    const region = /France/i.test(center.address || '') ? 'FR' : 'IT';
+    const response = await V.googleProxy.request('places', {
+      city, lat: Number(center.lat), lng: Number(center.lng), region
     });
-    const allowedPrices = ['FREE', 'INEXPENSIVE', 'MODERATE'];
-    const priceRank = { FREE: 0, INEXPENSIVE: 0, MODERATE: 1 };
+    const allowedPrices = ['INEXPENSIVE', 'MODERATE'];
+    const priceRank = { INEXPENSIVE: 0, MODERATE: 1 };
     const live = (response.places || []).filter(place =>
-      Number(place.rating) >= 4.5 && allowedPrices.includes(place.priceLevel) && place.businessStatus !== 'CLOSED_PERMANENTLY'
+      Number(place.rating) >= 4.5 && allowedPrices.includes(place.priceLevel)
     ).map(place => ({
-      name: place.displayName,
+      name: place.name,
       rating: Number(place.rating),
-      type: place.primaryTypeDisplayName || 'Restaurant',
-      address: place.formattedAddress || city,
+      type: place.type || 'Restaurant',
+      address: place.address || city,
       priceLevel: place.priceLevel,
-      reviews: Number(place.userRatingCount) || 0,
-      mapsUrl: place.googleMapsURI || mapsUrl(place.displayName, place.formattedAddress || '', city),
+      reviews: Number(place.reviews) || 0,
+      mapsUrl: place.mapsUrl || mapsUrl(place.name, place.address || '', city),
       live: true
-    })).sort((a, b) => b.rating - a.rating || priceRank[a.priceLevel] - priceRank[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
+    })).filter(place => place.name).sort((a, b) => b.rating - a.rating || priceRank[a.priceLevel] - priceRank[b.priceLevel] || b.reviews - a.reviews).slice(0, 3);
 
     const places = [...live];
     const names = new Set(places.map(place => nameKey(place.name)));
     fallbackPlaces(city).forEach(place => {
       if (places.length < 3 && !names.has(nameKey(place.name))) { places.push(place); names.add(nameKey(place.name)); }
     });
-    const attributionMap = new Map();
-    (response.places || []).forEach(place => (place.attributions || []).forEach(item => attributionMap.set(item.provider, item)));
     return {
       places: places.slice(0, 3),
       mode: live.length === 3 ? 'live' : live.length ? 'partial' : 'fallback',
       savedAt: Date.now(),
-      attributions: [...attributionMap.values()].map(item => ({ provider: item.provider, providerURI: item.providerURI }))
+      attributions: Array.isArray(response.attributions) ? response.attributions : []
     };
   }
 

@@ -89,7 +89,7 @@ window.Via = (() => {
   function getStopPlaces(day = currentDay()) { return day.stopIds.map(getPlace).filter(Boolean); }
   function getRoutePlaces(day = currentDay()) { return (day.routeIds || day.stopIds).map(getPlace).filter(Boolean); }
   function getExploreCities(day = currentDay()) {
-    if (day.exploreCities?.length) return day.exploreCities;
+    if (Array.isArray(day.exploreCities)) return day.exploreCities;
     const places = getStopPlaces(day);
     return places.length ? [places.at(-1).city] : [];
   }
@@ -114,9 +114,6 @@ window.Via = (() => {
     return places.slice(0, -1).map((from, index) => ({ from, to: places[index + 1] }));
   }
 
-  const defaultChecks = ['Pièces d’identité', 'Billets et QR codes hors ligne', 'Réservations et codes d’arrivée', 'Documents du véhicule', 'Parkings hors ZTL vérifiés', 'Chargeurs et adaptateur'];
-  const savedChecks = readStore('via.checks.v2', null);
-  const legacyChecks = readStore('via-checks', null);
   let legacyNote = '';
   try { legacyNote = localStorage.getItem('via-notes') || ''; } catch { /* stockage indisponible */ }
 
@@ -128,7 +125,7 @@ window.Via = (() => {
     legProgress: readStore('via.legProgress.v2', {}),
     weather: readStore('via.weather.v2', null), weatherLoading: false, weatherError: '',
     documents: [], dbError: false,
-    checks: savedChecks || (legacyChecks ? legacyChecks.map(check => ({ id: uid(), ...check })) : defaultChecks.map(text => ({ id: uid(), text, done: false }))),
+    photos: [], photosError: false,
     notes: readStore('via.notes.v2', legacyNote ? [{ id: uid(), dayDate: DATA.days[0].date, title: 'Note importée', text: legacyNote, highlight: false, createdAt: Date.now() }] : []),
     wishlist: readStore('via.wishlist.v2', []),
     guideCity: 'all', guideType: 'all',
@@ -178,12 +175,13 @@ window.Via = (() => {
   }
   function openUrl(url) { window.open(url, '_blank', 'noopener,noreferrer'); }
   function wazeUrl(place) {
+    if (place?.navigationAddress) return `https://waze.com/ul?q=${encodeURIComponent(place.navigationAddress)}&navigate=yes`;
     if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lng))) return 'https://waze.com/';
     return `https://waze.com/ul?ll=${Number(place.lat).toFixed(6)},${Number(place.lng).toFixed(6)}&navigate=yes`;
   }
   function directionsTo(destination, travelMode = 'driving', origin = null) {
     const destinationValue = destination && typeof destination === 'object'
-      ? (Number.isFinite(destination.lat) && Number.isFinite(destination.lng) ? `${destination.lat},${destination.lng}` : destination.address || destination.name)
+      ? (destination.navigationAddress || (Number.isFinite(destination.lat) && Number.isFinite(destination.lng) ? `${destination.lat},${destination.lng}` : destination.address || destination.name))
       : destination;
     const params = new URLSearchParams({ api: '1', destination: destinationValue || '', travelmode: travelMode });
     if (origin) {
@@ -285,9 +283,13 @@ window.Via = (() => {
   }
   function stayMarkup(day) {
     const stay = getStay(day.stayId);
-    if (!stay) return `<div class="card empty"><strong>Aucune nuit renseignée</strong>${day.date === '2027-01-01' ? 'L’hébergement à Gênes reste à définir.' : 'Retour prévu sans nuitée à l’hôtel.'}</div>`;
+    if (!stay) {
+      const finalPlace = day.date === DATA.trip.end ? getStopPlaces(day).at(-1) : null;
+      if (finalPlace) return `<div class="card stay-mini"><span class="place-icon">${icon('pin')}</span><div class="stay-mini-copy"><h3>${esc(finalPlace.name)}</h3><p>${esc(finalPlace.address)}</p></div></div>${finalPlace.locationNote ? `<p class="form-help">${esc(finalPlace.locationNote)}</p>` : ''}`;
+      return '<div class="card empty"><strong>Aucune nuit renseignée</strong>Retour prévu sans nuitée à l’hôtel.</div>';
+    }
     const place = getPlace(stay.placeId);
-    return `<div class="card stay-mini"><span class="place-icon">${icon('bed')}</span><div class="stay-mini-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div></div>${stay.warning ? `<div class="notice">${icon('alert')} ${esc(stay.warning)}</div>` : ''}`;
+    return `<div class="card stay-mini"><span class="place-icon">${icon('bed')}</span><div class="stay-mini-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div></div>`;
   }
   function exploreChips(day, city) {
     const cities = getExploreCities(day);
@@ -312,11 +314,12 @@ window.Via = (() => {
     if (api.enigmes && !api.enigmes.isUnlocked(day.date)) { api.enigmes.renderLocked(day); return; }
     const nowInfo = getNowInfo(day);
     const destination = getStopPlaces(day).at(-1) || getPlace(day.stopIds[0]);
-    const image = destination?.image || day.image;
+    const image = day.image || destination?.image || 'rumilly';
     const temperature = state.weather?.data?.current?.temperature_2m;
     const weatherCode = state.weather?.data?.current?.weather_code;
     const item = nowInfo.item;
     const exploreCity = getExploreCity(day);
+    const hasExploreCities = getExploreCities(day).length > 0;
     const nextLeg = nextLegMarkup(day);
     $('#todayContent').innerHTML = `
       <div class="hero">
@@ -329,15 +332,15 @@ window.Via = (() => {
         ${api.enigmes?.solvedBanner(day) || ''}
         <section class="now-card"><p class="eyebrow">${esc(nowInfo.label)}</p><div class="now-meta">${icon(item.time ? 'clock' : 'calendar')} ${item.time ? esc(item.time) + (item.endTime ? `–${esc(item.endTime)}` : '') : 'Horaire flexible'}</div><h3>${esc(item.title)}</h3><p>${esc(item.detail)}</p>${item.ticketId ? `<button class="button small" type="button" data-action="open-ticket" data-id="${esc(item.ticketId)}">${icon('ticket')} Voir le billet</button>` : ''}</section>
         <section class="content-section"><div class="section-heading"><h2>Au programme</h2><span class="section-meta">${esc(day.short)}</span></div><div class="card schedule-list">${scheduleMarkup(day, nowInfo)}</div></section>
-        ${highlightsMarkup(day, exploreCity)}
+        ${hasExploreCities ? highlightsMarkup(day, exploreCity) : ''}
         ${nextLeg ? `<section class="content-section">${nextLeg}</section>` : ''}
-        <section class="content-section"><div class="section-heading"><h2>Logement ce soir</h2></div>${stayMarkup(day)}</section>
+        <section class="content-section"><div class="section-heading"><h2>${day.date === DATA.trip.end ? 'Arrivée finale' : 'Logement ce soir'}</h2></div>${stayMarkup(day)}</section>
         <section class="content-section"><div class="card weather-card"><div class="section-heading"><h2>Météo heure par heure</h2><button class="text-button" type="button" data-action="refresh-weather">Actualiser</button></div>${weatherHoursMarkup()}</div></section>
-        ${restaurantsMarkup(day, exploreCity)}
+        ${hasExploreCities ? restaurantsMarkup(day, exploreCity) : ''}
         <section class="content-section"><div class="section-heading"><h2>Stationnement</h2><span class="section-meta">Repère privé local</span></div>${parkingMarkup()}</section>
       </div>`;
     api.routing?.mount();
-    api.restaurants?.mount(exploreCity);
+    if (hasExploreCities) api.restaurants?.mount(exploreCity);
     api.enigmes?.updateNav();
     api.enigmes?.decorateDayChips();
   }
@@ -396,39 +399,34 @@ window.Via = (() => {
   const DOCUMENT_TYPES = { lodging: 'Hébergement', access: 'Auto-enregistrement', vehicle: 'Véhicule', identity: 'Identité', transport: 'Transport', other: 'Document' };
   function documentsMarkup() {
     if (state.dbError) return '<div class="notice">Le stockage IndexedDB est indisponible. Les documents importés ne peuvent pas être conservés dans ce mode de navigation.</div>';
-    if (!state.documents.length) return '<div class="card empty"><strong>Aucun document importé</strong>Ajoutez une confirmation, un code d’arrivée, une carte grise ou une pièce d’identité. Les fichiers restent sur cet iPhone.</div>';
-    return `<div class="card list-card">${[...state.documents].sort((a, b) => b.createdAt - a.createdAt).map(document => `<div class="document-row"><span class="place-icon small ${document.type === 'identity' || document.type === 'vehicle' ? 'sand' : ''}">${icon(document.type === 'access' ? 'key' : document.type === 'vehicle' ? 'car' : document.type === 'identity' ? 'users' : 'file')}</span><div class="document-copy"><h3>${esc(document.title)}</h3><p>${esc(DOCUMENT_TYPES[document.type] || 'Document')}${document.date ? ` · ${esc(formatDate(document.date, { weekday: undefined }))}` : ''}${document.time ? ` à ${esc(document.time)}` : ''}${document.notes ? `<br>${esc(document.notes)}` : ''}</p>${document.code ? `<div class="code-line"><span class="secret-code" data-value="${esc(document.code)}">••••••••</span><button class="text-button" type="button" data-action="toggle-secret">Afficher</button></div>` : ''}</div><div class="document-actions">${document.file ? `<button class="icon-button soft" type="button" data-action="open-document" data-id="${esc(document.id)}" aria-label="Ouvrir la pièce jointe">${icon('file')}</button>` : ''}<button class="delete-button" type="button" data-action="delete-document" data-id="${esc(document.id)}" aria-label="Supprimer ${esc(document.title)}">${icon('trash')}</button></div></div>`).join('')}</div>`;
+    if (!state.documents.length) return '<div class="card empty"><strong>Aucun document importé</strong>Ajoutez une carte grise, une pièce d’identité ou un billet de transport. Les fichiers restent sur cet iPhone.</div>';
+    return `<div class="card list-card">${[...state.documents].sort((a, b) => b.createdAt - a.createdAt).map(document => `<div class="document-row"><span class="place-icon small ${document.type === 'identity' || document.type === 'vehicle' ? 'sand' : ''}">${icon(document.type === 'access' ? 'key' : document.type === 'vehicle' ? 'car' : document.type === 'identity' ? 'users' : 'file')}</span><div class="document-copy"><h3>${esc(document.title)}</h3><p>${esc(DOCUMENT_TYPES[document.type] || 'Document')}${document.date ? ` · ${esc(formatDate(document.date, { weekday: undefined }))}` : ''}${document.time ? ` à ${esc(document.time)}` : ''}${document.notes ? `<br>${esc(document.notes)}` : ''}</p></div><div class="document-actions">${document.file ? `<button class="icon-button soft" type="button" data-action="open-document" data-id="${esc(document.id)}" aria-label="Ouvrir la pièce jointe">${icon('file')}</button>` : ''}<button class="delete-button" type="button" data-action="delete-document" data-id="${esc(document.id)}" aria-label="Supprimer ${esc(document.title)}">${icon('trash')}</button></div></div>`).join('')}</div>`;
   }
   function staysMarkup() {
     const visibleStays = DATA.stays.filter(stay => DATA.days.some(day => day.stayId === stay.id && datedContentUnlocked(day.date)));
     const lockedCount = DATA.stays.length - visibleStays.length;
     const rows = visibleStays.map(stay => {
       const place = getPlace(stay.placeId);
-      const linked = state.documents.filter(document => document.stayId === stay.id);
-      return `<div class="stay-row"><span class="place-icon small">${icon('bed')}</span><div class="stay-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p><span class="tag ${linked.length ? '' : 'sand'} mt-8">${linked.length ? 'Confirmation ajoutée' : 'Confirmation à ajouter'}</span></div><div class="stay-actions"><button class="button secondary small" type="button" data-action="add-document" data-stay-id="${esc(stay.id)}">${icon('plus')} Confirmation / code</button>${stay.url ? `<button class="button ghost small" type="button" data-action="open-link" data-url="${esc(stay.url)}">Site ↗</button>` : ''}<button class="button ghost small" type="button" data-action="directions-place" data-place-id="${esc(place.id)}">GPS</button></div>${stay.warning ? `<div class="notice" style="width:100%">${esc(stay.warning)}</div>` : ''}</div>`;
+      return `<div class="stay-row"><span class="place-icon small">${icon('bed')}</span><div class="stay-copy"><h3>${esc(place.name)}</h3><p>${esc(stay.night)}<br>${esc(place.address)}</p></div><div class="stay-actions">${stay.url ? `<button class="button ghost small" type="button" data-action="open-link" data-url="${esc(stay.url)}">Site ↗</button>` : ''}<button class="button ghost small" type="button" data-action="directions-place" data-place-id="${esc(place.id)}">GPS</button></div></div>`;
     }).join('');
-    return `${visibleStays.length ? `<div class="card list-card">${rows}</div>` : ''}${lockedContentMarkup(lockedCount, 'hébergement')}${datedContentUnlocked('2027-01-01') ? '<div class="notice">Gênes · nuit du 1er au 2 janvier : hébergement encore à définir.</div>' : ''}`;
+    return `${visibleStays.length ? `<div class="card list-card">${rows}</div>` : ''}${lockedContentMarkup(lockedCount, 'hébergement')}`;
   }
   function renderTickets() {
     const visibleTickets = DATA.tickets.filter(ticket => datedContentUnlocked(ticket.dayDate));
     const lockedTickets = DATA.tickets.length - visibleTickets.length;
     $('#ticketsContent').innerHTML = `
       <section><div class="section-heading"><h2>Billets musée</h2><span class="section-meta">QR originaux extraits</span></div>${visibleTickets.map(ticketCardMarkup).join('')}${lockedContentMarkup(lockedTickets, 'billet daté', 'billets datés')}</section>
-      <section class="document-section"><div class="section-heading"><h2>Hébergements</h2><span class="section-meta">À vérifier</span></div>${staysMarkup()}</section>
-      <section class="document-section"><div class="section-heading"><h2>Mes documents</h2><button class="text-button" type="button" data-action="add-document">＋ Ajouter</button></div>${documentsMarkup()}<button class="button secondary full mt-12" type="button" data-action="add-document">${icon('plus')} Ajouter un document ou un code</button></section>
+      <section class="document-section"><div class="section-heading"><h2>Hébergements</h2><span class="section-meta">Adresses & liens</span></div>${staysMarkup()}</section>
+      <section class="document-section"><div class="section-heading"><h2>Mes documents</h2><button class="text-button" type="button" data-action="add-document">＋ Ajouter</button></div>${documentsMarkup()}<button class="button secondary full mt-12" type="button" data-action="add-document">${icon('plus')} Ajouter un document</button></section>
       <div class="privacy-note">${icon('lock')}<div><strong>Confidentialité</strong><br>Les documents importés restent dans IndexedDB, sans chiffrement ni synchronisation. Protégez votre iPhone et faites une sauvegarde. Les QR musée intégrés sont des fichiers publics du site : n’y ajoutez jamais de pièce d’identité.</div></div>`;
   }
 
-  function openDocumentForm(stayId = '') {
-    const stay = getStay(stayId);
-    const place = stay ? getPlace(stay.placeId) : null;
-    openModal('Ajouter un essentiel', `<form id="documentForm">
-      <input type="hidden" name="stayId" value="${esc(stayId)}">
-      <div class="field"><label for="documentType">Type</label><select id="documentType" name="type"><option value="lodging"${stay ? ' selected' : ''}>Réservation hôtel / Airbnb</option><option value="access">Code d’auto-enregistrement</option><option value="vehicle">Document véhicule</option><option value="identity">Pièce d’identité</option><option value="transport">Billet de transport</option><option value="other">Autre document</option></select></div>
-      <div class="field"><label for="documentTitle">Titre utile</label><input id="documentTitle" name="title" maxlength="120" value="${esc(place?.name || '')}" placeholder="Ex. Villa Primodì — confirmation" required></div>
+  function openDocumentForm() {
+    openModal('Ajouter un document', `<form id="documentForm">
+      <div class="field"><label for="documentType">Type</label><select id="documentType" name="type"><option value="vehicle">Document véhicule</option><option value="identity">Pièce d’identité</option><option value="transport">Billet de transport</option><option value="other">Autre document</option></select></div>
+      <div class="field"><label for="documentTitle">Titre utile</label><input id="documentTitle" name="title" maxlength="120" placeholder="Ex. Carte grise" required></div>
       <div class="field-row"><div class="field"><label for="documentDate">Date (facultatif)</label><input id="documentDate" name="date" type="date"></div><div class="field"><label for="documentTime">Heure</label><input id="documentTime" name="time" type="time"></div></div>
-      <div class="field"><label for="documentCode">Code d’accès ou référence (facultatif)</label><input id="documentCode" name="code" maxlength="200" autocomplete="off" placeholder="Code portail, boîte à clés, réservation…"></div>
-      <div class="field"><label for="documentNotes">Informations utiles (facultatif)</label><textarea id="documentNotes" name="notes" maxlength="1000" placeholder="Étage, boîte à clés, instructions d’arrivée…"></textarea></div>
+      <div class="field"><label for="documentNotes">Informations utiles (facultatif)</label><textarea id="documentNotes" name="notes" maxlength="1000" placeholder="Numéro, référence ou précision utile…"></textarea></div>
       <div class="field"><label for="documentFile">Photo ou PDF (facultatif)</label><input id="documentFile" name="file" type="file" accept="image/*,.pdf"><small>12 Mo maximum. Le fichier est stocké localement et n’est jamais envoyé à un serveur.</small></div>
       <button class="button primary full" type="submit">Enregistrer hors ligne</button></form>`);
   }
@@ -445,30 +443,47 @@ window.Via = (() => {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
       if (!window.indexedDB) { reject(new Error('IndexedDB absent')); return; }
-      const request = indexedDB.open('via-travel-v2', 1);
-      request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('documents')) request.result.createObjectStore('documents', { keyPath: 'id' }); };
+      const request = indexedDB.open('via-travel-v2', 2);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('documents')) db.createObjectStore('documents', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Fermez les autres onglets Via pour autoriser la mise à jour du stockage local.'));
     });
     return dbPromise;
   }
-  async function idbAdd(record) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => { const transaction = db.transaction('documents', 'readwrite'); transaction.objectStore('documents').add(record); transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error); });
+  function checkStore(storeName) {
+    if (!['documents', 'photos'].includes(storeName)) throw new Error('Stockage local inconnu.');
   }
-  async function idbGetAll() {
+  async function idbAdd(record, storeName = 'documents') {
+    checkStore(storeName);
     const db = await openDB();
-    return new Promise((resolve, reject) => { const request = db.transaction('documents', 'readonly').objectStore('documents').getAll(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    return new Promise((resolve, reject) => { const transaction = db.transaction(storeName, 'readwrite'); transaction.objectStore(storeName).add(record); transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error); });
   }
-  async function idbDelete(id) {
+  async function idbGetAll(storeName = 'documents') {
+    checkStore(storeName);
     const db = await openDB();
-    return new Promise((resolve, reject) => { const transaction = db.transaction('documents', 'readwrite'); transaction.objectStore('documents').delete(id); transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error); });
+    return new Promise((resolve, reject) => { const request = db.transaction(storeName, 'readonly').objectStore(storeName).getAll(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+  }
+  async function idbDelete(id, storeName = 'documents') {
+    checkStore(storeName);
+    const db = await openDB();
+    return new Promise((resolve, reject) => { const transaction = db.transaction(storeName, 'readwrite'); transaction.objectStore(storeName).delete(id); transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error); });
   }
   async function loadDocuments() {
-    try { state.documents = await idbGetAll(); state.dbError = false; }
-    catch { state.documents = []; state.dbError = true; }
-    if (state.tab === 'tickets') renderTickets();
+    const [documents, photos] = await Promise.allSettled([idbGetAll('documents'), idbGetAll('photos')]);
+    if (documents.status === 'fulfilled') { state.documents = documents.value; state.dbError = false; }
+    else { state.documents = []; state.dbError = true; }
+    if (photos.status === 'fulfilled') { state.photos = photos.value; state.photosError = false; }
+    else { state.photos = []; state.photosError = true; }
+    renderTickets();
+    if (state.tab === 'guide') api.guide?.render();
   }
+  function addPhotoRecord(record) { return idbAdd(record, 'photos'); }
+  function deletePhotoRecord(id) { return idbDelete(id, 'photos'); }
   function openDocument(id) {
     const documentRecord = state.documents.find(document => document.id === id);
     if (!documentRecord?.file) { toast('Aucune pièce jointe pour ce document.'); return; }
@@ -497,10 +512,9 @@ window.Via = (() => {
       setTab('tickets'); setTimeout(() => document.getElementById(`ticket-${button.dataset.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     },
     'show-qr': button => showQr(button.dataset.ticket, Number(button.dataset.holder)),
-    'add-document': button => openDocumentForm(button.dataset.stayId || ''),
+    'add-document': () => openDocumentForm(),
     'open-document': button => openDocument(button.dataset.id),
     'delete-document': async button => { if (!confirm('Supprimer définitivement ce document de cet appareil ?')) return; try { await idbDelete(button.dataset.id); state.documents = state.documents.filter(document => document.id !== button.dataset.id); renderTickets(); toast('Document supprimé'); } catch { toast('Suppression impossible dans ce navigateur.'); } },
-    'toggle-secret': button => { const line = button.closest('.code-line'); const secret = $('.secret-code', line); const revealed = button.dataset.revealed === 'true'; secret.textContent = revealed ? '••••••••' : secret.dataset.value; button.textContent = revealed ? 'Afficher' : 'Masquer'; button.dataset.revealed = String(!revealed); },
     'copy-text': button => copyText(button.dataset.value || ''),
     'open-link': button => openUrl(button.dataset.url),
     'fill-current-coords': async button => { const form = document.getElementById(button.dataset.form); if (!form) return; toast('Recherche de votre position…'); try { const position = await getPosition(); form.elements.lat.value = position.coords.latitude; form.elements.lng.value = position.coords.longitude; toast('Coordonnées ajoutées'); } catch (error) { toast(error.message); } }
@@ -521,8 +535,8 @@ window.Via = (() => {
     const data = new FormData(form); const file = data.get('file');
     if (file?.size > 12 * 1024 * 1024) { toast('Le fichier dépasse la limite de 12 Mo.'); return; }
     const record = {
-      id: uid(), type: data.get('type'), title: String(data.get('title')).trim(), stayId: data.get('stayId') || '',
-      date: data.get('date') || '', time: data.get('time') || '', code: String(data.get('code') || '').trim(), notes: String(data.get('notes') || '').trim(),
+      id: uid(), type: data.get('type'), title: String(data.get('title')).trim(),
+      date: data.get('date') || '', time: data.get('time') || '', notes: String(data.get('notes') || '').trim(),
       file: file?.size ? file : null, fileName: file?.size ? file.name : '', createdAt: Date.now()
     };
     const button = form.querySelector('[type="submit"]'); button.disabled = true; button.textContent = 'Enregistrement…';
@@ -536,7 +550,13 @@ window.Via = (() => {
     api.guide?.render();
     api.enigmes?.updateNav(); api.enigmes?.decorateDayChips();
   }
+  function updateGreeting() {
+    const element = $('#userGreeting');
+    const name = String(CONFIG.userName || '').trim();
+    if (element) element.textContent = name ? `Bonjour ${name}` : 'Bonjour';
+  }
   function init() {
+    updateGreeting();
     renderAll(); loadDocuments(); api.maps?.loadZtl(); api.enigmes?.start();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
@@ -550,9 +570,6 @@ window.Via = (() => {
     const handler = forms[event.target.id];
     if (handler) { event.preventDefault(); handler(event.target, event); }
   });
-  document.addEventListener('change', event => {
-    if (event.target.matches('[data-check-id]') && api.guide) api.guide.toggleCheck(event.target.dataset.checkId, event.target.checked);
-  });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#modalBackdrop').hidden) closeModal(); });
   window.addEventListener('DOMContentLoaded', init);
 
@@ -560,7 +577,8 @@ window.Via = (() => {
     DATA, CONFIG, state, actions, forms, $, $$, icon, esc, readStore, save, uid, localISODate,
     formatDate, formatDateTime, currentDay, getPlace, getStay, getStopPlaces, getRoutePlaces, getExploreCities, getExploreCity, getCityPlace, getDayCities, getLegs,
     toast, copyText, openModal, closeModal, getPosition, openUrl, wazeUrl, directionsTo, setTab,
-    renderToday, renderTickets, renderAll, refreshWeather, weatherIcon
+    renderToday, renderTickets, renderAll, refreshWeather, weatherIcon,
+    addPhotoRecord, deletePhotoRecord, updateGreeting
   };
   return api;
 })();

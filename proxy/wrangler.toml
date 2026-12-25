@@ -1,0 +1,9 @@
+name = "via-google-proxy"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://gustaverobert.github.io"
+
+[observability]
+enabled = true
