@@ -95,6 +95,8 @@ Les tests réels du **26 décembre 2026** ont retourné trois adresses éligible
 
 Numéros affichés : 112 (urgence européenne), 118 (secours médical), 115 (pompiers), 113 (police), 1530 (secours en mer). Le déploiement du 112 n’étant pas uniforme en Italie, les anciens numéros restent présentés.
 
+Le **Mot du jour** réutilise les expressions italiennes et leurs traductions de `data.js`, sans service externe. Son bouton circulaire affiche l’expression suivante parmi 13 choix ; la sélection est conservée localement pour la date courante et reste utilisable hors ligne.
+
 ## 7. Services en ligne
 
 - Météo : [Open-Meteo](https://open-meteo.com/), sans clé, uniquement à la demande ; la dernière réponse est mise en cache dans localStorage.
@@ -119,5 +121,5 @@ Numéros affichés : 112 (urgence européenne), 118 (secours médical), 115 (pom
 - La base IndexedDB `via-travel-v2` passe en version 2 : le magasin `documents` existant est préservé et un magasin `photos` est ajouté. Les fichiers et images y sont conservés sans chiffrement ni synchronisation. Les URL `blob:` servent seulement à les afficher dans le navigateur.
 - Les photos sont copiées dans Via après une sélection explicite. Leur envoi vers Photos, un album iCloud ou un raccourci part toujours de la feuille de partage iOS déclenchée par l’utilisateur. Via ne peut pas confirmer qu’une copie a réellement été ajoutée à « Chic & Gueux ».
 - La suppression d’une photo dans Via ne supprime pas les copies déjà placées dans Photos ou dans iCloud ; l’avertissement de suppression le précise.
-- Stationnement, wishlist, notes, profils et scores utilisent localStorage. Le prénom de la salutation est demandé à la première ouverture puis enregistré séparément sous `via.userName.v1`, car Safari ne communique pas le nom du propriétaire de l’iPhone. « bonjour » reste en minuscules et la salutation est modifiable par un toucher. L’ancienne checklist n’est plus chargée ni affichée. Les documents et photos restent accessibles hors ligne, sans compte ni synchronisation.
+- Stationnement, wishlist, notes, profils et scores utilisent localStorage. Le prénom de la salutation est demandé à la première ouverture puis enregistré séparément sous `via.userName.v1`, car Safari ne communique pas le nom du propriétaire de l’iPhone. « buongiorno » reste en minuscules et la salutation est modifiable par un toucher. Le choix du Mot du jour est enregistré sous `via.wordOfDay.v1` avec la date courante. L’ancienne checklist n’est plus chargée ni affichée. Les documents et photos restent accessibles hors ligne, sans compte ni synchronisation.
 - `config.js` ne contient que l’URL non sensible du relais ; le prénom de la salutation reste uniquement dans le stockage local de chaque appareil. Les fichiers `.env`, `.pem`, `.key`, `config.local.js`, `secrets/` et `proxy/.dev.vars` sont exclus par `.gitignore`.

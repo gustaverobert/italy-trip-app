@@ -51,6 +51,7 @@ window.Via = (() => {
     users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/>',
     note: '<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>',
     camera: '<path d="M4 7h3l2-3h6l2 3h3v13H4Z"/><circle cx="12" cy="13" r="4"/>',
     languages: '<path d="M4 5h10M9 3v2m-3 2c1 4 4 7 8 9m-6-4c1 2 3 4 6 5M13 21l4-10 4 10m-6-3h4"/>',
@@ -423,7 +424,7 @@ window.Via = (() => {
     const visibleTickets = DATA.tickets.filter(ticket => datedContentUnlocked(ticket.dayDate));
     const lockedTickets = DATA.tickets.length - visibleTickets.length;
     $('#ticketsContent').innerHTML = `
-      <section><div class="section-heading"><h2>Billets musée</h2><span class="section-meta">QR originaux extraits</span></div>${visibleTickets.map(ticketCardMarkup).join('')}${lockedContentMarkup(lockedTickets, 'billet daté', 'billets datés')}</section>
+      <section><div class="section-heading"><h2>Billets musées</h2><span class="section-meta">QR originaux extraits</span></div>${visibleTickets.map(ticketCardMarkup).join('')}${lockedContentMarkup(lockedTickets, 'billet daté', 'billets datés')}</section>
       <section class="document-section"><div class="section-heading"><h2>Hébergements</h2><span class="section-meta">Adresses & liens</span></div>${staysMarkup()}</section>
       <section class="document-section"><div class="section-heading"><h2>Mes documents</h2><button class="text-button" type="button" data-action="add-document">＋ Ajouter</button></div>${documentsMarkup()}<button class="button secondary full mt-12" type="button" data-action="add-document">${icon('plus')} Ajouter un document</button></section>
       <div class="privacy-note">${icon('lock')}<div><strong>Confidentialité</strong><br>Les documents importés restent dans IndexedDB, sans chiffrement ni synchronisation. Protégez votre iPhone et faites une sauvegarde. Les QR musée intégrés sont des fichiers publics du site : n’y ajoutez jamais de pièce d’identité.</div></div>`;
@@ -547,7 +548,7 @@ window.Via = (() => {
     save(USER_NAME_PROMPT_KEY, true);
     updateGreeting();
     closeModal();
-    toast(`Prénom enregistré · bonjour ${name}`);
+    toast(`Prénom enregistré · buongiorno ${name}`);
   };
   forms.documentForm = async form => {
     const data = new FormData(form); const file = data.get('file');
@@ -583,12 +584,12 @@ window.Via = (() => {
     const element = $('#userGreeting');
     const name = storedUserName();
     if (!element) return;
-    element.textContent = name ? `bonjour ${name}` : 'bonjour';
-    element.setAttribute('aria-label', name ? `bonjour ${name}. Modifier le prénom affiché` : 'Définir le prénom affiché dans la salutation');
+    element.textContent = name ? `buongiorno ${name}` : 'buongiorno';
+    element.setAttribute('aria-label', name ? `buongiorno ${name}. Modifier le prénom affiché` : 'Définir le prénom affiché dans la salutation');
   }
   function openUserNameForm() {
     const current = storedUserName();
-    openModal(current ? 'Modifier votre prénom' : 'Bienvenue sur Via', `<form id="userNameForm"><div class="field"><label for="userNameInput">Quel prénom devons-nous afficher ?</label><input id="userNameInput" name="name" maxlength="30" autocomplete="given-name" value="${esc(suggestedUserName())}" placeholder="Ex. Gustave" required></div><p class="form-help">Il sert uniquement à afficher « bonjour … » dans l’en-tête et reste dans ce navigateur. Toucher la salutation permet de le modifier plus tard.</p><button class="button primary full" type="submit">Enregistrer mon prénom</button></form>`);
+    openModal(current ? 'Modifier votre prénom' : 'Bienvenue sur Via', `<form id="userNameForm"><div class="field"><label for="userNameInput">Quel prénom devons-nous afficher ?</label><input id="userNameInput" name="name" maxlength="30" autocomplete="given-name" value="${esc(suggestedUserName())}" placeholder="Ex. Gustave" required></div><p class="form-help">Il sert uniquement à afficher « buongiorno … » dans l’en-tête et reste dans ce navigateur. Toucher la salutation permet de le modifier plus tard.</p><button class="button primary full" type="submit">Enregistrer mon prénom</button></form>`);
     setTimeout(() => $('#userNameInput')?.focus({ preventScroll: true }), 60);
   }
   function maybePromptUserName() {

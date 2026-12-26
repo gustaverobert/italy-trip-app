@@ -19,9 +19,9 @@ Le scanner `scripts/check-secrets.cjs` analyse les fichiers suivis ou non ignor�
 
 ## En-tête dynamique
 
-La salutation affiche **« bonjour »** en minuscules par défaut, alignée avec `via.` et avec la même taille, couleur, graisse et famille de caractères. Safari ne permet pas de lire automatiquement le nom du propriétaire de l’iPhone : à la première ouverture, Via demande donc le prénom à afficher. Il est enregistré séparément dans `via.userName.v1`, uniquement dans ce navigateur, et la salutation devient **« bonjour + prénom »**.
+La salutation affiche **« buongiorno »** en minuscules par défaut, alignée avec `via.` et avec la même couleur, graisse et famille de caractères. Safari ne permet pas de lire automatiquement le nom du propriétaire de l’iPhone : à la première ouverture, Via demande donc le prénom à afficher. Il est enregistré séparément dans `via.userName.v1`, uniquement dans ce navigateur, et la salutation devient **« buongiorno + prénom »**. Sous 370 px, sa taille passe à 23 px et les prénoms très longs sont tronqués avec une ellipse pour éviter tout débordement.
 
-Toucher la salutation permet de la modifier à tout moment. Elle est indépendante des profils des énigmes : changer de joueur ne change pas le propriétaire de l’appareil. Le profil actif peut seulement servir de suggestion dans le formulaire. Si la première demande est fermée sans réponse, « bonjour » reste affiché et la salutation demeure cliquable.
+Toucher la salutation permet de la modifier à tout moment. Elle est indépendante des profils des énigmes : changer de joueur ne change pas le propriétaire de l’appareil. Le profil actif peut seulement servir de suggestion dans le formulaire. Si la première demande est fermée sans réponse, « buongiorno » reste affiché et la salutation demeure cliquable.
 
 ## Les cinq onglets
 
@@ -37,7 +37,7 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 
 ### 2. Billets
 
-- Quatre QR originaux hors ligne : deux Brunelleschi Pass et deux Cappelle Medicee, avec les alertes de cohérence des PDF.
+- Quatre QR originaux hors ligne : deux Brunelleschi Pass et deux Cappelle Medicee, avec les alertes de cohérence des PDF. Le bloc est titré **« Billets musées »**.
 - **Aucun prix par personne ou prix total** dans les billets ; les anciennes valeurs ont aussi été retirées de `data.js`.
 - Billets et hébergements datés révélés progressivement par les énigmes.
 - Hébergements affichés avec adresses et liens officiels. Le bouton **Maps** ouvre uniquement leur localisation dans Google Maps, sans position d’origine ni calcul d’itinéraire. Son libellé est rapproché à **4 px de l’épingle**. **Les mentions et boutons d’ajout de confirmations/codes de réservation ont été supprimés.**
@@ -55,11 +55,12 @@ Toucher la salutation permet de la modifier à tout moment. Elle est indépendan
 ### 4. Guide
 
 - Riposo, ZTL, fêtes, urgences et traduction italien → français avec photo OCR et contrôle qualité.
+- **Le mot du jour** propose un bouton circulaire de 44 px avec deux flèches. Il fait défiler 13 expressions italiennes et leur traduction ; le choix est conservé pour la journée dans `via.wordOfDay.v1` et fonctionne hors ligne.
 - L’onglet se termine par **Italien de survie**, disponible hors ligne.
 
 ### 5. Souvenirs
 
-- **Ma wishlist** avec filtres par ville et par type, filtrée selon les étapes déverrouillées.
+- **Ma wishlist** avec filtres par ville et par type, filtrée selon les étapes déverrouillées. Comme le premier bloc de Billets, il est séparé de la phrase d’introduction par **22 px** à 320 comme à 390 px ; les autres sections conservent leur espacement de 25 px.
 - **Carnet & moments forts**, déplacé depuis le Guide et filtré selon les étapes déverrouillées. Le bouton **＋ Note** reste supprimé ; **Ajouter un souvenir** est disponible ici.
 - **Photos & album partagé** : appareil photo arrière, sélection multiple, copie IndexedDB et partage natif iOS.
 - Les blocs **Checklist à partager** et **Sources & confidentialité** restent supprimés. Les attributions et licences sont documentées dans `data/SOURCES.md` et `vendor/leaflet/LICENSE`.
@@ -136,7 +137,7 @@ Les routes sont mises en cache dix minutes et les restaurants six heures sous **
 2. Dans **Settings → Pages**, choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Ouvrir l’URL HTTPS dans Safari sur iPhone.
 4. Toucher **Partager → Sur l’écran d’accueil → Ajouter**.
-5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.2.0`.
+5. Ouvrir Via depuis la nouvelle icône. La première visite en ligne installe le service worker `via-shell-v5.3.0`.
 
 Après une mise à jour, recharger une fois en ligne. Si iOS conserve une ancienne coquille, fermer le raccourci, recharger Safari puis le recréer.
 
@@ -151,7 +152,7 @@ Nécessitent Internet : tuiles OpenStreetMap, relais Routes/Places, Waze et lien
 - Les quatre QR musée et leurs valeurs dans `data.js` sont publics. Ne pas y ajouter de pièce d’identité, carte grise ou code d’hébergement.
 - Les PDF sources sont exclus par `.gitignore` et retirés du suivi Git actuel. **L’historique Git précédent contient encore d’anciens PDF et la chaîne de l’ancienne clé** : un nouveau commit ne les efface pas. Cette clé a été révoquée et ne fonctionne plus ; purger l’historique serait une opération séparée avec réécriture et force-push.
 - Documents et photos utilisent IndexedDB, **sans chiffrement ni synchronisation**. Effacer les données Safari ou utiliser la navigation privée peut les supprimer.
-- Stationnement, wishlist, notes, nom d’affichage, profils et scores utilisent localStorage. L’ancienne checklist n’est plus chargée ni affichée.
+- Stationnement, wishlist, notes, nom d’affichage, choix du mot du jour, profils et scores utilisent localStorage. L’ancienne checklist n’est plus chargée ni affichée.
 - La photo OCR reste sur l’appareil ; **le texte saisi ou reconnu est transmis à MyMemory**. Ne pas photographier/traduire de documents confidentiels.
 - Les photos de **Souvenirs** ne sont envoyées vers Photos/iCloud ou un raccourci qu’après une action Partager explicite.
 - La géolocalisation n’est demandée qu’à la suite d’une action explicite.
@@ -167,7 +168,7 @@ map.js                     Leaflet/OpenStreetMap, GPS et calques
 google.js                  Client du relais privé, sans clé
 routing.js                 Distance minimale et trafic via relais
 restaurants.js             Filtres Places italiens/locaux et secours daté
-guide.js                   Guide, wishlist, notes et photos
+guide.js                   Guide, mot du jour, wishlist, notes et photos
 translate.js               MyMemory et OCR Tesseract contrôlé
 config.js                  URL publique du relais, sans secret ni prénom
 proxy/                     Worker privé, configuration et tests simulés
@@ -183,6 +184,7 @@ data/                      ZTL, sources et licences
 - Syntaxe `node --check` de tous les modules et du Worker.
 - Six tests Node du relais : ordre/adresse exacte, 180 km contre 200 km, filtres Places, CORS, limitation de débit, erreurs sanitaires et absence de secret dans les réponses.
 - Scanner de secrets sur les fichiers suivis et non ignorés : aucune clé détectée.
+- Tests Chrome mobile V5.3 : « buongiorno » par défaut et avec prénom, formulaire/confirmation, absence de troncature pour Gustave à 320/390 px, titre **Billets musées**, espacement introduction/premier bloc identique à **22 px** dans Billets et Souvenirs, bouton circulaire de 44 px, cycle complet de 13 mots, focus, persistance quotidienne et fonctionnement hors ligne du cache v5.3.0.
 - Tests Chrome mobile V5.2 : exclusion simulée du fast-food et des cuisines chinoise, sushi, libanaise, grecque et française, rejet des libellés génériques, trois cartes filtrées avant classement, ancien cache restaurant invalidé, persistance hors ligne et écart **Maps/épingle de 4 px** mesuré à 320 et 390 px ; cache v5.2.0 validé.
 - Tests Chrome mobile V5.1 : carnet déplacé dans Souvenirs entre wishlist et photos, verrou anti-spoiler et persistance hors ligne conservés, largeurs géométriques des cinq icônes identiques à la référence Étape du jour (**16,50 px à 390 px et 15 px à 320 px**), cache v5.1.0 validé.
 - Tests Chrome mobile V5 : six compteurs sans date répétée, aucun prix dans les billets, quatre localisations Maps sans itinéraire, adresse unique pour chaque repère des six jours, cinq onglets à 320/390 px, Guide terminé par Italien de survie, Souvenirs avec wishlist/photos et persistance hors ligne du cache v5.0.0, des notes, de la wishlist, d’une photo et des quatre QR.

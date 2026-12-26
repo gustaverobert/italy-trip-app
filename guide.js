@@ -6,7 +6,20 @@
   const PHOTO_MAX_BYTES = 25 * 1024 * 1024;
   const PHOTO_MAX_COUNT = 80;
   const photoUrls = new Map();
+  const WORD_OF_DAY_KEY = 'via.wordOfDay.v1';
+  const WORDS_OF_DAY = [
+    { it: 'Buongiorno.', fr: 'Bonjour — de quoi commencer la journée du bon pied.' },
+    { it: 'Buonasera', fr: 'Bonsoir' },
+    ...DATA.glossary.slice(1)
+  ];
   let savingPhotos = false;
+
+  function initialWordOfDayIndex() {
+    const saved = V.readStore(WORD_OF_DAY_KEY, null);
+    const index = Number(saved?.index);
+    return saved?.date === V.localISODate() && Number.isInteger(index) && index >= 0 && index < WORDS_OF_DAY.length ? index : 0;
+  }
+  let wordOfDayIndex = initialWordOfDayIndex();
 
   function cityList() {
     const cities = [];
@@ -15,7 +28,8 @@
   }
   function noteUnlocked(note) { return !V.enigmes || V.enigmes.isUnlocked(note.dayDate); }
   function infoSection() {
-    return `<div class="guide-hero"><p class="eyebrow">LE MOT DU JOUR</p><h2>Buongiorno.</h2><p>Bonjour — de quoi commencer la journée du bon pied.</p></div>
+    const word = WORDS_OF_DAY[wordOfDayIndex];
+    return `<div class="guide-hero"><div class="guide-word-top"><p class="eyebrow">LE MOT DU JOUR</p><button class="word-refresh" type="button" data-action="refresh-word" aria-label="Afficher le mot du jour suivant" title="Mot du jour suivant">${icon('refresh')}</button></div><div class="guide-word-copy" aria-live="polite" aria-atomic="true"><h2>${esc(word.it)}</h2><p>${esc(word.fr)}</p></div></div>
       ${V.translate?.section() || ''}
       <section class="content-section"><div class="section-heading"><h2>À savoir</h2></div><div class="info-grid">
         <article class="info-card"><span class="place-icon sand">${icon('coffee')}</span><h3>Le riposo</h3><p>Beaucoup de commerces indépendants ferment vers 13 h–16 h. Les horaires varient : vérifiez avant de vous déplacer.</p></article>
@@ -187,6 +201,12 @@
   }
 
   Object.assign(V.actions, {
+    'refresh-word': () => {
+      wordOfDayIndex = (wordOfDayIndex + 1) % WORDS_OF_DAY.length;
+      V.save(WORD_OF_DAY_KEY, { date: V.localISODate(), index: wordOfDayIndex });
+      render();
+      V.$('[data-action="refresh-word"]')?.focus({ preventScroll: true });
+    },
     'guide-filter': button => { if (button.dataset.kind === 'city') state.guideCity = button.dataset.value; else state.guideType = button.dataset.value; render(); },
     'add-wish': openWishlistForm,
     'delete-wish': button => { if (!confirm('Retirer ce lieu de la wishlist ?')) return; state.wishlist = state.wishlist.filter(place => place.id !== button.dataset.id); V.save('via.wishlist.v2', state.wishlist); render(); V.maps?.onDataChange(); V.toast('Lieu retiré de la wishlist'); },

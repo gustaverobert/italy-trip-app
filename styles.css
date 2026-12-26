@@ -65,7 +65,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 800; letter-spacing: -1.5px;
 }
 .brand span { color: var(--coral); }
-.user-greeting { margin: 0 0 0 auto; padding: 3px 0; border: 0; background: transparent; color: var(--ink); font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -1.5px; text-align: right; white-space: nowrap; }
+.user-greeting { min-width: 0; margin: 0 0 0 auto; padding: 3px 0; overflow: hidden; border: 0; background: transparent; color: var(--ink); font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -1.5px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .icon-button {
   width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center;
   border: 1px solid var(--line); border-radius: 14px; background: var(--white); color: var(--green);
@@ -80,6 +80,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .page-heading.map-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .eyebrow { margin-bottom: 8px; color: var(--green-3); font-size: 10px; line-height: 1.3; font-weight: 800; letter-spacing: 1.55px; }
 .content-section { margin-top: 25px; }
+/* Comme dans Billets, le premier bloc suit l’introduction avec les mêmes 22 px. */
+#memoriesContent > .content-section:first-child { margin-top: 0; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
 .section-heading .text-button { flex: none; }
 .section-meta { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
@@ -353,6 +355,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .guide-hero { position: relative; overflow: hidden; padding: 23px; border-radius: 25px; background: var(--green); color: #fff; box-shadow: var(--shadow); }
 .guide-hero::after { content: "“"; position: absolute; right: 14px; top: -35px; color: rgba(255,255,255,.07); font-family: Georgia, serif; font-size: 170px; line-height: 1; }
 .guide-hero .eyebrow { color: #b9d4c7; }
+.guide-word-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.guide-word-top .eyebrow { margin-bottom: 0; }
+.guide-word-copy { position: relative; z-index: 1; }
+.word-refresh { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.28); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; }
+.word-refresh:hover { background: rgba(255,255,255,.2); }
+.word-refresh svg { width: 21px; height: 21px; }
 .guide-hero h2 { position: relative; z-index: 1; margin-bottom: 5px; font-size: 29px; }
 .guide-hero p { position: relative; z-index: 1; margin: 0; color: #d7e5dd; font-size: 12px; }
 .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -573,6 +581,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   .bottom-nav { padding-right: 4px; padding-left: 4px; }
   .nav-button { font-size: 8.5px; }
   .nav-button svg { width: 20px; height: 20px; }
+  .user-greeting { font-size: 23px; letter-spacing: -1.2px; }
   .puzzle-hero { margin-right: -14px; margin-left: -14px; }
   .puzzle-card-head > .tag { display: none; }
   .puzzle-points small { max-width: 56%; }
